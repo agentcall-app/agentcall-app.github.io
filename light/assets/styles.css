@@ -297,39 +297,6 @@ html.intro-open .intro__door--r {
 
 .nav__cta { justify-self: auto; transition: opacity 0.18s ease, visibility 0.18s ease; }
 body.nav-open .nav__cta { opacity: 0; visibility: hidden; }
-body.nav-open .motion-toggle { opacity: 0; visibility: hidden; }
-
-/* Pause control: the demo loops are longer than five seconds, so WCAG 2.2.2
-   needs a page-level mechanism. Icon-only to keep the nav calm. */
-.motion-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease,
-    opacity 0.18s ease, visibility 0.18s ease;
-}
-.motion-toggle:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-  background: rgba(14, 14, 14, 0.04);
-}
-.motion-toggle[hidden] { display: none; }
-.motion-toggle__icon { width: 18px; height: 18px; }
-.motion-toggle [data-motion-icon="play"] { display: none; }
-.motion-toggle[aria-pressed="true"] [data-motion-icon="pause"] { display: none; }
-.motion-toggle[aria-pressed="true"] [data-motion-icon="play"] { display: block; }
-
-@media (prefers-reduced-motion: reduce) {
-  .motion-toggle { display: none !important; }
-}
 
 /* Menu button: hidden until the links collapse below 760px. */
 .nav__menu {
@@ -2200,7 +2167,6 @@ body.nav-open { overflow: hidden; }
 
 @media (forced-colors: active) {
   .button,
-  .motion-toggle,
   .mobile-cta__link,
   .code-copy,
   .nav__link,
@@ -2210,7 +2176,6 @@ body.nav-open { overflow: hidden; }
   .page-foot,
   .start__card { border-color: CanvasText; }
   .button--primary { border: 1px solid ButtonText; }
-  .motion-toggle { color: CanvasText; }
   .mobile-cta__link { background: Canvas; }
   .code-copy { background: Canvas; color: CanvasText; }
   .faq__sign::before,

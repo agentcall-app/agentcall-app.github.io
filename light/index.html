@@ -176,12 +176,6 @@
   <symbol id="i-arrow" viewBox="0 0 24 24">
     <path d="M5 12h13M12 5.5 18.5 12 12 18.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24">
-    <path d="M9 6.5v11M15 6.5v11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-  </symbol>
-  <symbol id="i-play" viewBox="0 0 24 24">
-    <path d="M9 6.8v10.4L17 12z" fill="currentColor"/>
-  </symbol>
   <symbol id="i-logo" viewBox="0 0 1024 1024">
     <g transform="translate(-225.406,-186.063) scale(1.157969)">
       <circle cx="882.5" cy="433.5" r="110.5" fill="#7967DE"/>
@@ -220,10 +214,6 @@
       <a class="nav__link" href="#start">Get started</a>
     </nav>
     <div class="nav__actions">
-      <button class="motion-toggle" type="button" data-motion-toggle aria-pressed="false" aria-label="Pause motion" title="Pause motion" hidden>
-        <svg class="motion-toggle__icon" data-motion-icon="pause" aria-hidden="true"><use href="#i-pause"/></svg>
-        <svg class="motion-toggle__icon" data-motion-icon="play" aria-hidden="true"><use href="#i-play"/></svg>
-      </button>
       <a class="button button--primary nav__cta" href="https://github.com/patil-shubham-dev/AgentCall#build-the-android-app" target="_blank" rel="noopener">Build for Android<span class="sr-only"> (opens in a new tab)</span></a>
       <button class="nav__menu" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu" data-nav-menu>
         <span class="nav__menu-box" aria-hidden="true"><i></i><i></i></span>
@@ -288,7 +278,7 @@
                 <span class="device__metal"></span>
                 <div class="device__screen">
                   <iframe class="device__ui device__ui--incoming" src="ui/incoming.html?embed=1" width="360" height="780" title="Incoming call from Claude" tabindex="-1" scrolling="no"></iframe>
-                  <div class="device__ui device__ui--ongoing phone" data-phone="hero"></div><span class="device__ghost" aria-hidden="true"></span>
+                  <div class="device__ui device__ui--ongoing phone" data-phone="hero" inert></div><span class="device__ghost" aria-hidden="true"></span>
                   <span class="device__glare"></span>
                   <span class="device__punch"></span>
                   <span class="device__pill"></span>
@@ -430,7 +420,7 @@
                   <span class="device__metal"></span>
                   <div class="device__screen">
                     <iframe class="device__ui device__ui--incoming" data-src="ui/incoming.html?embed=1" width="360" height="780" title="Incoming call from ChatGPT" tabindex="-1" scrolling="no"></iframe>
-                    <div class="device__ui device__ui--ongoing phone" data-phone="how"></div>
+                    <div class="device__ui device__ui--ongoing phone" data-phone="how" inert></div>
                     <span class="device__glare"></span>
                     <span class="device__punch"></span>
                     <span class="device__pill"></span>

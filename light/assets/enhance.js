@@ -1,7 +1,7 @@
 /* AgentCall · enhancement layer
    Atmosphere, scroll progress, spotlight, magnetic buttons, start mark.
    Self-contained; uses the vendored GSAP when present. No layout reads in
-   animation loops. Obeys the motion toggle and prefers-reduced-motion. */
+   animation loops. Obeys prefers-reduced-motion. */
 (function () {
   "use strict";
 
@@ -9,32 +9,17 @@
   var root = doc.documentElement;
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-  var toggle = doc.querySelector("[data-motion-toggle]");
   var hasGsap = !!window.gsap;
-  var paused = false;
   var changeHandlers = [];
 
-  function readPaused() {
-    paused = !!(toggle && toggle.getAttribute("aria-pressed") === "true");
-  }
-  function isStill() { return reduce.matches || paused; }
+  function isStill() { return reduce.matches; }
   function onChange(fn) { changeHandlers.push(fn); }
   function notify() {
     for (var i = 0; i < changeHandlers.length; i++) changeHandlers[i]();
   }
 
-  readPaused();
-  root.classList.toggle("is-motion-paused", paused);
   root.classList.toggle("fx-still", reduce.matches);
 
-  if (toggle && "MutationObserver" in window) {
-    new MutationObserver(function () {
-      var before = paused;
-      readPaused();
-      root.classList.toggle("is-motion-paused", paused);
-      if (before !== paused) notify();
-    }).observe(toggle, { attributes: true, attributeFilter: ["aria-pressed"] });
-  }
   function onReduceChange() {
     root.classList.toggle("fx-still", reduce.matches);
     notify();

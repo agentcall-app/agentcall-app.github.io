@@ -52,7 +52,7 @@ npm install
 npm run smoke
 ```
 
-The smoke test serves `dist/` when it exists (and falls back to `light/` otherwise, where the deploy-root checks will fail on purpose). It uses the locally installed Chrome. Set `CHROME_PATH` if Chrome is somewhere else. It checks console errors, horizontal overflow at 320-1920, anchor targets, splash behavior, mobile-menu focus and Escape, footer target sizes, the deferred hero screen, desktop paging to the FAQ, single-open FAQ answers that stay on screen, and axe violations on the home page at 390 and 1440 plus privacy and 404 at 390.
+The smoke test serves `dist/` when it exists (and falls back to `light/` otherwise, where the deploy-root checks will fail on purpose). It uses the locally installed Chrome. Set `CHROME_PATH` if Chrome is somewhere else. It checks console errors, horizontal overflow at 320-1920, anchor targets, splash behavior, mobile-menu focus and Escape, footer target sizes, the hero's ongoing phone screen, desktop paging to the FAQ, single-open FAQ answers that stay on screen, and axe violations on the home page at 390 and 1440 plus privacy and 404 at 390.
 
 The older, longer exploratory scripts live in `.qa/` and are not required for a routine check.
 

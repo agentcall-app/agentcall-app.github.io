@@ -209,73 +209,6 @@ for (const [width, height] of viewports) {
   await page.close();
 }
 
-/* The pause control stops both auto-playing demos. */
-{
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.addInitScript(() => sessionStorage.setItem("agentcall-intro", "seen"));
-  await page.goto(origin + "/", { waitUntil: "load" });
-  await page.waitForTimeout(2600);
-  const control = await page.evaluate(() => {
-    const button = document.querySelector("[data-motion-toggle]");
-    const rect = button.getBoundingClientRect();
-    return {
-      hidden: button.hidden,
-      pressed: button.getAttribute("aria-pressed"),
-      label: button.getAttribute("aria-label"),
-      size: [Math.round(rect.width), Math.round(rect.height)]
-    };
-  });
-  check(
-    "motion: pause control is a 44px toggle",
-    !control.hidden && control.pressed === "false" && control.label === "Pause motion" && control.size[0] === 44 && control.size[1] === 44,
-    JSON.stringify(control)
-  );
-
-  await page.click("[data-motion-toggle]");
-  await page.waitForTimeout(500);
-  const paused = await page.evaluate(() => ({
-    pressed: document.querySelector("[data-motion-toggle]").getAttribute("aria-pressed"),
-    label: document.querySelector("[data-motion-toggle]").getAttribute("aria-label")
-  }));
-  const incoming = page.frames().find((frame) => frame.url().includes("incoming.html"));
-  const framePaused = incoming ? await incoming.evaluate(() => Boolean(document.querySelector(".hero-phone.is-paused"))) : null;
-  check("motion: pause stops the hero call", paused.pressed === "true" && paused.label === "Resume motion" && framePaused === true, JSON.stringify({ paused, framePaused }));
-
-  await page.click("[data-motion-toggle]");
-  await page.waitForTimeout(500);
-  const resumed = await page.evaluate(() => document.querySelector("[data-motion-toggle]").getAttribute("aria-pressed"));
-  const frameResumed = incoming ? await incoming.evaluate(() => Boolean(document.querySelector(".hero-phone.is-paused"))) : null;
-  check("motion: resume restarts the hero call", resumed === "false" && frameResumed === false, JSON.stringify({ resumed, frameResumed }));
-
-  /* The same control must freeze the How call, not just the hero. */
-  await page.evaluate(() => {
-    const how = document.getElementById("how");
-    scrollTo(0, how.getBoundingClientRect().top + scrollY + 430);
-  });
-  await page.waitForTimeout(1600);
-  const howFrame = await (await page.$('[data-device="stage"] .device__ui--ongoing')).contentFrame();
-  const clock = () => howFrame ? howFrame.evaluate(() => document.querySelector("[data-duration]").textContent) : Promise.resolve("");
-  const clockBefore = await clock();
-  await page.click("[data-motion-toggle]");
-  await page.waitForTimeout(1600);
-  const clockPaused = await clock();
-  check(
-    "motion: pause freezes the How call clock",
-    /^\d+:\d{2}$/.test(clockBefore) && clockPaused === clockBefore,
-    JSON.stringify({ clockBefore, clockPaused })
-  );
-  await page.click("[data-motion-toggle]");
-  await page.waitForTimeout(1400);
-  const clockResumed = await clock();
-  const stillAfter = howFrame ? await howFrame.evaluate(() => document.documentElement.classList.contains("is-still")) : true;
-  check(
-    "motion: resume restarts the How call",
-    clockResumed !== clockPaused && stillAfter === false,
-    JSON.stringify({ clockPaused, clockResumed, stillAfter })
-  );
-  await page.close();
-}
-
 /* Mobile sticky CTA replaces the nav CTA after the hero. */
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -285,7 +218,8 @@ for (const [width, height] of viewports) {
   const atHero = await page.evaluate(() => document.querySelector("[data-mobile-cta]").hidden);
   await page.evaluate(() => {
     const hero = document.querySelector(".hero");
-    window.scrollTo(0, hero.offsetTop + hero.offsetHeight + 40);
+    const rect = hero.getBoundingClientRect();
+    window.scrollTo(0, rect.bottom + window.scrollY + 40);
   });
   await page.waitForTimeout(500);
   const shown = await page.evaluate(() => {
@@ -320,8 +254,7 @@ for (const [width, height] of viewports) {
 /* Splash keeps the page behind it out of the tab order, then releases it. */
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(origin + "/", { waitUntil: "commit" });
-  await page.waitForTimeout(250);
+  await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
   const during = await page.evaluate(() => ({
     introOpen: document.documentElement.classList.contains("intro-open"),
     introDisplay: getComputedStyle(document.querySelector(".intro")).display,
@@ -341,7 +274,7 @@ for (const [width, height] of viewports) {
     JSON.stringify(during)
   );
 
-  await page.waitForTimeout(2100);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
   const after = await page.evaluate(() => ({
     introOpen: document.documentElement.classList.contains("intro-open"),
     introDisplay: getComputedStyle(document.querySelector(".intro")).display,
@@ -355,14 +288,13 @@ for (const [width, height] of viewports) {
     JSON.stringify(after)
   );
   const stored = await page.evaluate(() => sessionStorage.getItem("agentcall-intro"));
-  await page.reload({ waitUntil: "commit" });
-  await page.waitForTimeout(200);
+  await page.reload({ waitUntil: "domcontentloaded" });
   const repeat = await page.evaluate(() => document.documentElement.classList.contains("intro-open"));
   check("splash: repeat visit in the same tab skips", stored === "seen" && !repeat, JSON.stringify({ stored, repeat }));
   await page.close();
 }
 
-/* The ongoing hero screen is deferred, then loads before the crossfade. */
+/* The hero's in-document phone mounts and takes over once the call is answered. */
 {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(origin + "/", { waitUntil: "load" });
@@ -370,15 +302,25 @@ for (const [width, height] of viewports) {
   const hero = await page.evaluate(() => {
     const device = document.querySelector('[data-device="hero"]');
     const ongoing = device.querySelector(".device__ui--ongoing");
+    const incoming = device.querySelector(".device__ui--incoming");
+    const site = window.agentcallSite && window.agentcallSite.getHeroState();
     return {
-      src: ongoing.getAttribute("src"),
-      ready: ongoing.dataset.ready === "1",
-      ongoingStage: device.classList.contains("is-ongoing")
+      engineMounted: ongoing.dataset.phone === "hero" && Boolean(ongoing.querySelector(".screen")),
+      state: site ? site.state : null,
+      ongoingStage: device.classList.contains("is-ongoing"),
+      deviceHidden: device.hasAttribute("aria-hidden"),
+      incomingHidden: incoming.getAttribute("aria-hidden") === "true",
+      ongoingInert: ongoing.hasAttribute("inert")
     };
   });
   check(
-    "hero: deferred ongoing screen loads and crossfades",
-    Boolean(hero.src) && hero.ready && hero.ongoingStage,
+    "hero: ongoing screen mounts and crossfades",
+    hero.engineMounted &&
+      hero.state === "ongoing" &&
+      hero.ongoingStage &&
+      !hero.deviceHidden &&
+      hero.incomingHidden &&
+      !hero.ongoingInert,
     JSON.stringify(hero)
   );
   await page.close();

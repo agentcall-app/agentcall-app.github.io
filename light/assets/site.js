@@ -73,6 +73,10 @@
       if (ongoing) inc.setAttribute("aria-hidden", "true");
       else inc.removeAttribute("aria-hidden");
     }
+    /* Keep the inactive in-document phone out of the tab order and a11y
+       tree while its shell is aria-hidden. */
+    var host = device.querySelector(".device__ui--ongoing");
+    if (host) host.toggleAttribute("inert", !ongoing);
   }
 
   /* Fit the fixed 380 x 800 device into its slot, scaling only the whole unit. */
@@ -304,7 +308,6 @@
   var heroOngoingHost = heroDevice && heroDevice.querySelector(".device__ui--ongoing");
   var heroVisible = true;
   var cueLoop = null;
-  var motionPaused = false;
   var howPause = null;
   var howResume = null;
   var howPhone = null;
@@ -314,7 +317,7 @@
   var HERO_ENDED_HOLD = 2500;   /* pause on the ended screen before the next call */
   var HERO_END_PRESS = 380;     /* beat before the scripted End press */
 
-  function motionAllowed() { return !reduce.matches && !motionPaused; }
+  function motionAllowed() { return !reduce.matches; }
 
   function makePhone(name, device, incoming, ongoingHost) {
     return {
@@ -592,45 +595,6 @@
         if (howResume) howResume();
         if (cueLoop && heroPhone.visible && motionAllowed()) cueLoop.play();
       }
-    });
-  }
-
-  /* Pause control ------------------------------------------------------
-     WCAG 2.2.2: both demo loops run longer than five seconds. One control
-     pauses the hero call, the cue line and the How call. The button stays
-     hidden without JS and whenever reduced motion is requested. */
-
-  var motionToggle = doc.querySelector("[data-motion-toggle]");
-
-  function paintMotionToggle() {
-    if (!motionToggle) return;
-    var available = !reduce.matches;
-    if (!available) motionPaused = false;
-    motionToggle.hidden = !available;
-    motionToggle.setAttribute("aria-pressed", motionPaused ? "true" : "false");
-    motionToggle.setAttribute("aria-label", motionPaused ? "Resume motion" : "Pause motion");
-    motionToggle.title = motionPaused ? "Resume motion" : "Pause motion";
-  }
-
-  function setMotionPaused(next) {
-    if (next === motionPaused) return;
-    motionPaused = next;
-    paintMotionToggle();
-    if (motionPaused) {
-      heroPause();
-      if (howPause) howPause();
-      if (cueLoop) cueLoop.pause();
-    } else {
-      if (heroPhone.started) heroResume();
-      if (howResume) howResume();
-      if (cueLoop && heroVisible) cueLoop.play();
-    }
-  }
-
-  if (motionToggle) {
-    paintMotionToggle();
-    motionToggle.addEventListener("click", function () {
-      setMotionPaused(!motionPaused);
     });
   }
 
@@ -1170,7 +1134,8 @@
     if (details) queueFaqReveal(details);
     else {
       if (faqList) closeOtherFaqs(null);
-      scrollToY(y);
+      if (reduce.matches) window.scrollTo(0, y);
+      else scrollToY(y);
     }
     if (paging && paging.hold) paging.hold(1400);
     focusAnchorTarget(id);
@@ -1290,12 +1255,10 @@
         send(heroIncoming, "pause");
         if (heroDevice) setStage(heroDevice, "incoming");
         if (howPause) howPause();
-        paintMotionToggle();
       } else {
         heroPhone.started = false;
         startHeroCycle();
         if (howResume) howResume();
-        paintMotionToggle();
       }
     });
   }

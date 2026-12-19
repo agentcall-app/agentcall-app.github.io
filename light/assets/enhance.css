@@ -86,8 +86,7 @@
   background-size: 160px 160px;
 }
 
-/* Paused / reduced motion: stop the drift, keep the static paint. */
-html.is-motion-paused .fx-blob,
+/* Reduced motion: stop the drift, keep the static paint. */
 html.fx-still .fx-blob { animation-play-state: paused; }
 html.fx-still .fx-blob { animation: none; }
 
