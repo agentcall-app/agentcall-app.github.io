@@ -1,0 +1,250 @@
+/* AgentCall · enhancement layer
+   Fixed atmosphere, card spotlight, start-card logo, hero chips.
+   Loaded after styles.css; it never changes layout sizes. */
+
+/* Stacking: the page sits above the fixed atmosphere layer. */
+#main,
+.footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* The paper still paints the document. These surfaces let the layer read
+   through without lowering text contrast. */
+.how { background: transparent; }
+.footer { background: transparent; }
+.tile { background: rgba(255, 255, 255, 0.76); }
+.start__card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(246, 245, 242, 0.72));
+}
+
+/* Atmosphere layer ------------------------------------------------------ */
+
+.fx-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.fx-blob {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform;
+  animation: fx-drift 34s ease-in-out infinite alternate;
+}
+.fx-blob--a {
+  top: -22vw;
+  left: -12vw;
+  width: 66vw;
+  height: 66vw;
+  background: radial-gradient(circle at 45% 45%, rgba(121, 103, 222, 0.20), rgba(121, 103, 222, 0) 66%);
+}
+.fx-blob--b {
+  top: 26vh;
+  right: -18vw;
+  width: 58vw;
+  height: 58vw;
+  background: radial-gradient(circle at 50% 50%, rgba(107, 91, 214, 0.14), rgba(107, 91, 214, 0) 66%);
+  animation-duration: 42s;
+  animation-delay: -12s;
+}
+.fx-blob--c {
+  bottom: -24vw;
+  left: 20vw;
+  width: 52vw;
+  height: 52vw;
+  background: radial-gradient(circle at 50% 50%, rgba(178, 162, 240, 0.16), rgba(178, 162, 240, 0) 66%);
+  animation-duration: 38s;
+  animation-delay: -20s;
+}
+@keyframes fx-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to { transform: translate3d(3%, 2.5%, 0) scale(1.06); }
+}
+.fx-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(121, 103, 222, 0.11), rgba(121, 103, 222, 0) 68%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  will-change: transform;
+}
+.fx-light.is-on { opacity: 1; }
+.fx-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* Paused / reduced motion: stop the drift, keep the static paint. */
+html.is-motion-paused .fx-blob,
+html.fx-still .fx-blob { animation-play-state: paused; }
+html.fx-still .fx-blob { animation: none; }
+
+/* Scroll progress ------------------------------------------------------- */
+
+.fx-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: 2px;
+  pointer-events: none;
+}
+.fx-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(107, 91, 214, 0.55), var(--accent));
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* Card spotlight -------------------------------------------------------- */
+
+.fx-spot {
+  position: relative;
+  --fx-mx: 50%;
+  --fx-my: 50%;
+}
+.tile.fx-spot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle 280px at var(--fx-mx) var(--fx-my), rgba(121, 103, 222, 0.10), rgba(121, 103, 222, 0) 72%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.tile.fx-spot.is-lit::after { opacity: 1; }
+.tile.fx-spot > * { position: relative; z-index: 1; }
+
+/* Magnetic primary buttons (transform only, never layout). */
+.fx-magnet { will-change: transform; }
+
+/* Hero · phone aura, light, floating chips ------------------------------ */
+
+.hero__stage::before {
+  content: "";
+  position: absolute;
+  inset: 4% 0 2%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 42% at 52% 48%, rgba(121, 103, 222, 0.16), rgba(121, 103, 222, 0) 72%),
+    radial-gradient(38% 20% at 50% 88%, rgba(14, 14, 14, 0.09), rgba(14, 14, 14, 0) 72%);
+}
+.hero__stage .device-fit--hero { z-index: 1; }
+.device--hero .device__glare {
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 18%, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.035) 100%);
+}
+.device--hero .device-slot::after {
+  left: 0;
+  right: 0;
+  bottom: -2.2%;
+  height: 5.2%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(14, 14, 14, 0.32), rgba(14, 14, 14, 0) 72%);
+  filter: blur(5px);
+}
+
+/* Start card · logo mark ------------------------------------------------ */
+
+.start__body { max-width: min(560px, 58%); }
+
+.start__mark {
+  position: absolute;
+  top: 50%;
+  right: clamp(24px, 4.5vw, 72px);
+  z-index: 0;
+  width: clamp(230px, 27vw, 360px);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.start__mark-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.sm-swoosh { fill: var(--ink); }
+.sm-dot { fill: #7967DE; }
+.sm-part { transform-box: fill-box; transform-origin: center; }
+
+/* Start card · actions and consolidated meta block.
+   .start__actions also has .rise__in, whose display:block wins in styles.css
+   (same specificity, later rule); restore the flex row and the hero gap. */
+.start__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px 28px;
+}
+
+.start__sub {
+  font-size: clamp(16px, 1.15vw, 18px);
+  line-height: 1.5;
+  color: var(--ink);
+}
+.start__fine {
+  margin-top: 6px;
+  max-width: 62ch;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.start__fine .start__req { margin: 0; display: inline; }
+.start__fine .start__req::after { content: " — "; }
+.start__fine .start__note {
+  display: inline;
+  margin: 0;
+  font-family: var(--body);
+  font-size: 13px;
+  line-height: inherit;
+  color: var(--ink-2);
+}
+.start__fine a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.start__fine a:hover { text-decoration-color: var(--ink); }
+
+@media (max-width: 899px) {
+  .start__body { max-width: none; }
+  .start__mark {
+    top: 58px;
+    right: 8px;
+    width: clamp(140px, 42vw, 190px);
+    transform: none;
+    opacity: 0.16;
+    z-index: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-blob { animation: none; }
+  .fx-progress i { transition: none; }
+}

@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F6F5F2">
+<script>
+(function () {
+  var root = document.documentElement;
+  root.classList.remove("no-js");
+  var motion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!motion || motion.matches) return;
+  /* Repeat visits in the same tab, and Save-Data visitors, go straight to
+     the page. The flag is local to the tab and never leaves the browser. */
+  var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var saveData = !!(conn && conn.saveData);
+  var seen = false;
+  try { seen = window.sessionStorage.getItem("agentcall-intro") === "seen"; } catch (err) {}
+  if (seen || saveData) return;
+  var theme = document.querySelector('meta[name="theme-color"]');
+  var timer;
+  function endIntro() {
+    root.classList.remove("intro-open");
+    if (theme) theme.setAttribute("content", "#F6F5F2");
+    try { window.sessionStorage.setItem("agentcall-intro", "seen"); } catch (err) {}
+    window.clearTimeout(timer);
+    window.removeEventListener("pointerdown", endIntro);
+    window.removeEventListener("keydown", endIntro);
+    window.removeEventListener("wheel", endIntro);
+    window.removeEventListener("touchstart", endIntro);
+  }
+  root.classList.add("intro-open");
+  if (theme) theme.setAttribute("content", "#0D0E0E");
+  /* The doors finish at 1.95s; release the overlay just after it. */
+  timer = window.setTimeout(endIntro, 2000);
+  window.addEventListener("pointerdown", endIntro, { passive: true });
+  window.addEventListener("keydown", endIntro);
+  window.addEventListener("wheel", endIntro, { passive: true });
+  window.addEventListener("touchstart", endIntro, { passive: true });
+})();
+</script>
+<title>AgentCall — When the work needs you, it calls.</title>
+<meta name="description" content="AgentCall rings your phone when your AI reaches a decision that needs you. You answer, the work continues. Android 8.0+, open source.">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AgentCall">
+<meta property="og:title" content="AgentCall — When the work needs you, it calls.">
+<meta property="og:description" content="A real phone call between your AI and you. Answer, decide, and the work continues. Open source for Android.">
+<meta property="og:image" content="assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AgentCall — a real phone call when your AI needs a decision.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AgentCall — When the work needs you, it calls.">
+<meta name="twitter:description" content="A real phone call between your AI and you. Answer, decide, and the work continues. Open source for Android.">
+<meta name="twitter:image" content="assets/og.png">
+<meta name="twitter:image:alt" content="AgentCall — a real phone call when your AI needs a decision.">
+
+<link rel="canonical" href="./">
+<link rel="icon" href="assets/icons/favicon-32.png?v=4" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icons/icon-192.png?v=4" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=4" sizes="180x180">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+(function () {
+  var file = location.protocol === "file:";
+  /* file:// blocks font files as cross-origin; use the inlined faces there. */
+  if (!file) {
+    ["assets/fonts/instrument-serif-400.woff2?v=4", "assets/fonts/instrument-serif-400-italic.woff2?v=4", "assets/fonts/geist-400.woff2?v=4"].forEach(function (href) {
+      var link = document.createElement("link");
+      link.rel = "preload"; link.as = "font"; link.type = "font/woff2"; link.crossOrigin = "anonymous"; link.href = href;
+      document.head.appendChild(link);
+    });
+  }
+  document.write('<link rel="stylesheet" href="assets/fonts' + (file ? '-inline' : '') + '.css?v=4">');
+})();
+</script>
+<link rel="stylesheet" href="assets/styles.css?v=4">
+<link rel="stylesheet" href="assets/tiles/beam-hub.css?v=4">
+<link rel="stylesheet" href="assets/tiles/remind-ruler.css?v=4">
+<link rel="stylesheet" href="assets/tiles/flow-lines.css?v=4">
+<link rel="stylesheet" href="assets/enhance.css?v=4">
+<link rel="stylesheet" href="assets/phone.css?v=4">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "AgentCall",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Android 8.0+",
+  "softwareVersion": "2.1",
+  "description": "AgentCall rings your phone when your AI needs a decision. Answer in your own words and the work continues. Open source and self-hosted.",
+  "codeRepository": "https://github.com/patil-shubham-dev/AgentCall",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": {
+    "@type": "Organization",
+    "name": "AgentCall",
+    "url": "https://github.com/patil-shubham-dev/AgentCall"
+  },
+  "sameAs": ["https://github.com/patil-shubham-dev/AgentCall"],
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Which agents can call me?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Any MCP-compatible client or service that can reach your backend: Claude, ChatGPT, Cursor, OpenCode, or a custom MCP or REST integration."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I need my own server?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. AgentCall is self-hosted: the Node.js backend runs with Docker Compose, and PostgreSQL is optional. The Android app connects to your host. There is no AgentCall cloud."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is it free?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The source is MIT licensed and free to self-host. You cover your own hardware and hosting."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I install it from a store?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not yet. There is no app-store release. Build the Android app from source; Android 8.0+ is supported."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it work on iPhone?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "There is no iOS app in the repository yet. Android is the only mobile client today; iOS is on the roadmap."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens to my voice?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Speech recognition and Piper text-to-speech run on the phone, not in a cloud service. Transcripts and call events stay on the backend you host."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I start?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Run the Node.js backend, then build the Android app from source. The README has the full sequence, including the service token and Gradle command."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-arrow" viewBox="0 0 24 24">
+    <path d="M5 12h13M12 5.5 18.5 12 12 18.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24">
+    <path d="M9 6.5v11M15 6.5v11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24">
+    <path d="M9 6.8v10.4L17 12z" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-logo" viewBox="0 0 1024 1024">
+    <g transform="translate(-225.406,-186.063) scale(1.157969)">
+      <circle cx="882.5" cy="433.5" r="110.5" fill="#7967DE"/>
+      <circle cx="389" cy="754" r="112" fill="#7967DE"/>
+      <path d="M 277.00 628.21 C 283.13 625.79 290.58 620.05 295.05 614.30 C 296.68 612.21 302.07 604.38 307.04 596.90 C 312.00 589.42 320.83 577.27 326.66 569.90 C 339.20 554.04 366.24 526.71 381.00 514.99 C 445.22 463.96 524.14 444.89 596.00 463.03 C 607.39 465.90 618.61 469.53 637.01 476.30 C 658.23 484.09 674.67 483.46 692.50 474.17 C 707.90 466.15 720.63 448.06 723.15 430.61 C 727.91 397.61 702.76 348.83 664.00 315.89 C 633.85 290.26 595.65 273.64 555.04 268.47 C 538.68 266.39 506.34 266.88 490.00 269.47 C 460.17 274.19 428.74 284.90 402.00 299.47 C 362.46 321.01 327.62 351.61 298.37 390.50 C 269.46 428.93 246.21 476.67 232.14 526.50 C 225.60 549.66 220.26 583.23 221.32 594.54 C 222.83 610.74 232.86 624.06 247.42 629.22 C 254.51 631.74 269.35 631.23 277.00 628.21 Z" fill="currentColor"/>
+      <path d="M 784.44 936.42 C 868.97 924.80 943.36 870.85 995.97 783.00 C 1028.58 728.55 1052.27 653.01 1052.43 603.00 C 1052.47 590.12 1052.21 587.86 1050.16 582.75 C 1045.79 571.86 1037.37 563.54 1026.50 559.40 C 1019.33 556.67 1006.44 556.90 998.75 559.90 C 987.43 564.32 982.90 569.15 971.01 589.50 C 921.02 675.09 849.95 727.97 766.50 741.67 C 749.72 744.42 714.00 744.16 696.50 741.16 C 676.86 737.79 660.21 732.85 638.50 723.99 C 625.51 718.68 611.72 716.42 601.73 717.97 C 587.04 720.25 577.81 724.96 567.50 735.42 C 554.38 748.74 548.62 765.57 550.88 783.94 C 553.83 807.85 568.66 837.58 590.89 864.15 C 625.29 905.25 678.50 932.86 733.00 937.90 C 746.08 939.10 769.87 938.42 784.44 936.42 Z" fill="currentColor"/>
+    </g>
+  </symbol>
+  <symbol id="phone-mark" viewBox="0 0 1024 1024">
+    <g transform="translate(-225.406,-186.063) scale(1.157969)">
+      <circle cx="882.5" cy="433.5" r="110.5" fill="#7967DE"/>
+      <circle cx="389" cy="754" r="112" fill="#7967DE"/>
+      <path d="M 277.00 628.21 C 283.13 625.79 290.58 620.05 295.05 614.30 C 296.68 612.21 302.07 604.38 307.04 596.90 C 312.00 589.42 320.83 577.27 326.66 569.90 C 339.20 554.04 366.24 526.71 381.00 514.99 C 445.22 463.96 524.14 444.89 596.00 463.03 C 607.39 465.90 618.61 469.53 637.01 476.30 C 658.23 484.09 674.67 483.46 692.50 474.17 C 707.90 466.15 720.63 448.06 723.15 430.61 C 727.91 397.61 702.76 348.83 664.00 315.89 C 633.85 290.26 595.65 273.64 555.04 268.47 C 538.68 266.39 506.34 266.88 490.00 269.47 C 460.17 274.19 428.74 284.90 402.00 299.47 C 362.46 321.01 327.62 351.61 298.37 390.50 C 269.46 428.93 246.21 476.67 232.14 526.50 C 225.60 549.66 220.26 583.23 221.32 594.54 C 222.83 610.74 232.86 624.06 247.42 629.22 C 254.51 631.74 269.35 631.23 277.00 628.21 Z" fill="#EFE9DF"/>
+      <path d="M 784.44 936.42 C 868.97 924.80 943.36 870.85 995.97 783.00 C 1028.58 728.55 1052.27 653.01 1052.43 603.00 C 1052.47 590.12 1052.21 587.86 1050.16 582.75 C 1045.79 571.86 1037.37 563.54 1026.50 559.40 C 1019.33 556.67 1006.44 556.90 998.75 559.90 C 987.43 564.32 982.90 569.15 971.01 589.50 C 921.02 675.09 849.95 727.97 766.50 741.67 C 749.72 744.42 714.00 744.16 696.50 741.16 C 676.86 737.79 660.21 732.85 638.50 723.99 C 625.51 718.68 611.72 716.42 601.73 717.97 C 587.04 720.25 577.81 724.96 567.50 735.42 C 554.38 748.74 548.62 765.57 550.88 783.94 C 553.83 807.85 568.66 837.58 590.89 864.15 C 625.29 905.25 678.50 932.86 733.00 937.90 C 746.08 939.10 769.87 938.42 784.44 936.42 Z" fill="#EFE9DF"/>
+    </g>
+  </symbol>
+</svg>
+
+<div class="intro" aria-hidden="true">
+  <div class="intro__door intro__door--l"></div>
+  <div class="intro__door intro__door--r"></div>
+  <svg class="intro__mark" viewBox="0 0 1024 1024" focusable="false"><use href="#i-logo"/></svg>
+</div>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav" data-nav>
+  <div class="nav__inner">
+    <a class="nav__brand" href="#top" aria-label="AgentCall, home">
+      <img src="assets/wordmark.svg" alt="AgentCall" width="2104" height="560">
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a class="nav__link" href="#idea">The idea</a>
+      <a class="nav__link" href="#how">How it works</a>
+      <a class="nav__link" href="#features">Features</a>
+      <a class="nav__link" href="#start">Get started</a>
+    </nav>
+    <div class="nav__actions">
+      <button class="motion-toggle" type="button" data-motion-toggle aria-pressed="false" aria-label="Pause motion" title="Pause motion" hidden>
+        <svg class="motion-toggle__icon" data-motion-icon="pause" aria-hidden="true"><use href="#i-pause"/></svg>
+        <svg class="motion-toggle__icon" data-motion-icon="play" aria-hidden="true"><use href="#i-play"/></svg>
+      </button>
+      <a class="button button--primary nav__cta" href="https://github.com/patil-shubham-dev/AgentCall#build-the-android-app" target="_blank" rel="noopener">Build for Android<span class="sr-only"> (opens in a new tab)</span></a>
+      <button class="nav__menu" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu" data-nav-menu>
+        <span class="nav__menu-box" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="nav-sheet" id="nav-menu" data-nav-sheet data-open="false" aria-hidden="true" inert>
+  <nav class="nav-sheet__links" aria-label="Mobile">
+    <a href="#idea">The idea</a>
+    <a href="#how">How it works</a>
+    <a href="#features">Features</a>
+    <a href="#start">Get started</a>
+    <a href="#faq">Questions</a>
+  </nav>
+  <div class="nav-sheet__foot">
+    <a class="button button--primary" href="https://github.com/patil-shubham-dev/AgentCall#build-the-android-app" target="_blank" rel="noopener">Build for Android<span class="sr-only"> (opens in a new tab)</span></a>
+    <p class="nav-sheet__meta">Android 8.0+ · Open source · MIT</p>
+  </div>
+</div>
+
+<main id="main" tabindex="-1">
+
+  <!-- Scene 1 · Hero --------------------------------------------------- -->
+  <section class="hero" id="top">
+    <div class="flow flow--a" data-flow-lines aria-hidden="true" data-mirror="1" data-position="-1" data-max-alpha="0.12"></div>
+    <div class="flow flow--b" data-flow-lines aria-hidden="true" data-mirror="0" data-position="-1" data-max-alpha="0.10" data-shift-y="-0.18"></div>
+    <div class="wrap hero__inner">
+      <div class="hero__copy">
+        <p class="hero__eyebrow">Android 8.0+ · Open source</p>
+        <h1 class="hero__title">
+          <span class="mask-line"><span>When the work</span></span>
+          <span class="mask-line"><span>needs you,</span></span>
+          <span class="mask-line"><span class="is-italic">it calls.</span></span>
+        </h1>
+        <p class="hero__sub">Your AI can plan, write and build on its own. When it reaches a decision only you can make, it rings your phone.</p>
+        <div class="hero__actions">
+          <a class="button button--primary" href="https://github.com/patil-shubham-dev/AgentCall#build-the-android-app" target="_blank" rel="noopener">Build for Android<span class="sr-only"> (opens in a new tab)</span></a>
+          <a class="link-arrow" href="#how">
+            <span>See how it works</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
+        </div>
+        <p class="hero__note">No app-store release yet &mdash; build the Android app from source.</p>
+      </div>
+
+      <div class="hero__stage">
+        <div class="hero__rings" aria-hidden="true">
+          <svg viewBox="0 0 720 720" focusable="false">
+            <circle cx="360" cy="360" r="196"/>
+            <circle cx="360" cy="360" r="262"/>
+            <circle cx="360" cy="360" r="330"/>
+            <circle cx="360" cy="360" r="420"/>
+          </svg>
+        </div>
+
+        <div class="device-fit device-fit--hero">
+          <div class="device-slot">
+            <div class="device device--hero is-incoming" data-device="hero" aria-hidden="true">
+              <div class="device__frame">
+                <span class="device__metal"></span>
+                <div class="device__screen">
+                  <iframe class="device__ui device__ui--incoming" src="ui/incoming.html?embed=1" width="360" height="780" title="Incoming call from Claude" tabindex="-1" scrolling="no"></iframe>
+                  <div class="device__ui device__ui--ongoing phone" data-phone="hero"></div><span class="device__ghost" aria-hidden="true"></span>
+                  <span class="device__glare"></span>
+                  <span class="device__punch"></span>
+                  <span class="device__pill"></span>
+                </div>
+                <span class="device__btn device__btn--power"></span>
+                <span class="device__btn device__btn--volup"></span>
+                <span class="device__btn device__btn--voldown"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="sr-only">Demo loop: Claude calls about a Friday delivery. The call is answered, the decision “Take Monday” is spoken, and the call ends.</p>
+      </div>
+
+      <div class="hero__foot">
+        <p class="hero__cue" data-cue>
+          <span class="hero__cue-line" aria-hidden="true"><i></i></span>
+          Scroll to discover
+        </p>
+        <p class="hero__works">Works with Claude, ChatGPT, Cursor, OpenCode and custom MCP/REST.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="mobile-cta" data-mobile-cta hidden>
+    <a class="mobile-cta__link" href="#start">
+      <span class="mobile-cta__copy">
+        <span class="mobile-cta__label">Build for Android</span>
+        <span class="mobile-cta__note">No app-store release yet</span>
+      </span>
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+    </a>
+  </div>
+
+  <!-- Scene 2 · The idea (three faces of a vertical cube) -------------- -->
+  <section class="idea" id="idea" aria-labelledby="idea-title">
+    <h2 class="sr-only" id="idea-title">The idea</h2>
+    <div class="idea__pin" data-idea-pin>
+      <div class="idea__cube" data-idea-cube>
+
+        <article class="face" data-face="0">
+          <span class="face__shade" aria-hidden="true"></span>
+          <div class="face__inner">
+            <p class="chapter face__chapter"><span class="chapter__num" aria-hidden="true">01</span>The idea</p>
+            <p class="face__word" aria-hidden="true"><span class="mask-line"><span>QUIET</span></span></p>
+            <div class="face__col">
+              <h3 class="face__statement"><span class="mask-line"><span>Quiet until it matters.</span></span></h3>
+              <p class="face__para"><span class="mask-line"><span>Your AI agents do the work in the background: planning, writing, building, checking. They don’t ping you for every step, and nothing pops up while things are going well. You hear from them when a decision is really yours.</span></span></p>
+              <ul class="face__rows">
+                <li><span class="mask-line"><span>Nothing pops up while the work goes well.</span></span></li>
+                <li><span class="mask-line"><span>Quiet hours hold calls until you’re ready.</span></span></li>
+                <li><span class="mask-line"><span>Not now? Say “remind me” and it calls back later.</span></span></li>
+              </ul>
+            </div>
+            <p class="face__count" aria-hidden="true"><span>01</span> / 03</p>
+          </div>
+          <ol class="face__dots" aria-hidden="true"><li class="is-on"></li><li></li><li></li></ol>
+        </article>
+
+        <article class="face" data-face="1">
+          <span class="face__shade" aria-hidden="true"></span>
+          <div class="face__inner">
+            <p class="chapter face__chapter"><span class="chapter__num" aria-hidden="true">01</span>The idea</p>
+            <p class="face__word" aria-hidden="true"><span class="mask-line"><span>DIRECT</span></span></p>
+            <div class="face__col">
+              <h3 class="face__statement"><span class="mask-line"><span>One call. One question.</span></span></h3>
+              <p class="face__para"><span class="mask-line"><span>When an agent does need you, it calls, the way a person would. It says what it needs in one line, you answer in your own words, and if something is unclear it asks again. Your answer goes straight back into the work.</span></span></p>
+              <ul class="face__rows">
+                <li><span class="mask-line"><span>A real call, not a notification you can miss.</span></span></li>
+                <li><span class="mask-line"><span>It asks again until the answer is clear.</span></span></li>
+                <li><span class="mask-line"><span>Your reply goes back to the agent immediately.</span></span></li>
+              </ul>
+            </div>
+            <p class="face__count" aria-hidden="true"><span>02</span> / 03</p>
+          </div>
+          <ol class="face__dots" aria-hidden="true"><li></li><li class="is-on"></li><li></li></ol>
+        </article>
+
+        <article class="face" data-face="2">
+          <span class="face__shade" aria-hidden="true"></span>
+          <div class="face__inner">
+            <p class="chapter face__chapter"><span class="chapter__num" aria-hidden="true">01</span>The idea</p>
+            <p class="face__word" aria-hidden="true"><span class="mask-line"><span>YOURS</span></span></p>
+            <div class="face__col">
+              <h3 class="face__statement"><span class="mask-line"><span>Built to belong to you.</span></span></h3>
+              <p class="face__para"><span class="mask-line"><span>AgentCall is open source and made for one person: you. The AI’s voice is generated on your phone, and you can host the rest yourself. You choose which agents can call you, and when.</span></span></p>
+              <ul class="face__rows">
+                <li><span class="mask-line"><span>Open source, MIT license.</span></span></li>
+                <li><span class="mask-line"><span>The voice is generated on your phone.</span></span></li>
+                <li><span class="mask-line"><span>You decide which agents can call, and when.</span></span></li>
+              </ul>
+            </div>
+            <p class="face__count" aria-hidden="true"><span>03</span> / 03</p>
+          </div>
+          <ol class="face__dots" aria-hidden="true"><li></li><li></li><li class="is-on"></li></ol>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 3 · How it works ------------------------------------------- -->
+  <section class="how" id="how" aria-labelledby="how-title">
+    <div class="how__panel">
+      <div class="wrap how__inner">
+        <div class="how__copy">
+          <h2 class="chapter" id="how-title"><span class="chapter__num" aria-hidden="true">02</span>How it works</h2>
+          <ol class="how__steps">
+            <li class="how__step is-active">
+              <span class="how__num" aria-hidden="true">01</span>
+              <div class="how__body">
+                <h3>The agent calls.</h3>
+                <p>When your AI hits a choice it shouldn't make alone, your phone rings and tells you what it needs in one line.</p>
+              </div>
+            </li>
+            <li class="how__step">
+              <span class="how__num" aria-hidden="true">02</span>
+              <div class="how__body">
+                <h3>You answer.</h3>
+                <p>Pick up and talk, or decline, or ask it to call back later. It takes a minute, not a meeting.</p>
+              </div>
+            </li>
+            <li class="how__step">
+              <span class="how__num" aria-hidden="true">03</span>
+              <div class="how__body">
+                <h3>The work continues.</h3>
+                <p>Your answer goes straight back to the agent, and it picks up where it left off.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="how__stage">
+          <div class="device-fit device-fit--stage">
+            <div class="device-slot">
+              <div class="device device--stage is-incoming" data-device="stage" aria-hidden="true">
+                <div class="device__frame">
+                  <span class="device__metal"></span>
+                  <div class="device__screen">
+                    <iframe class="device__ui device__ui--incoming" data-src="ui/incoming.html?embed=1" width="360" height="780" title="Incoming call from ChatGPT" tabindex="-1" scrolling="no"></iframe>
+                    <div class="device__ui device__ui--ongoing phone" data-phone="how"></div>
+                    <span class="device__glare"></span>
+                    <span class="device__punch"></span>
+                    <span class="device__pill"></span>
+                  </div>
+                  <span class="device__btn device__btn--power"></span>
+                  <span class="device__btn device__btn--volup"></span>
+                  <span class="device__btn device__btn--voldown"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="how__stack">
+      <div class="wrap">
+        <h2 class="chapter"><span class="chapter__num" aria-hidden="true">02</span>How it works</h2>
+
+        <article class="how-card">
+          <div class="how-card__head">
+            <span class="how__num" aria-hidden="true">01</span>
+            <h3>The agent calls.</h3>
+          </div>
+          <p>When your AI hits a choice it shouldn't make alone, your phone rings and tells you what it needs in one line.</p>
+          <div class="device-fit device-fit--stack">
+            <div class="device-slot">
+              <div class="device device--stack device--single" aria-hidden="true">
+                <div class="device__frame">
+                  <span class="device__metal"></span>
+                  <div class="device__screen">
+                    <img class="device__ui" src="assets/stills/call-ring.png" width="360" height="780" alt="" loading="lazy" decoding="async">
+                    <span class="device__glare"></span>
+                    <span class="device__punch"></span>
+                    <span class="device__pill"></span>
+                  </div>
+                  <span class="device__btn device__btn--power"></span>
+                  <span class="device__btn device__btn--volup"></span>
+                  <span class="device__btn device__btn--voldown"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="how-card">
+          <div class="how-card__head">
+            <span class="how__num" aria-hidden="true">02</span>
+            <h3>You answer.</h3>
+          </div>
+          <p>Pick up and talk, or decline, or ask it to call back later. It takes a minute, not a meeting.</p>
+          <div class="device-fit device-fit--stack">
+            <div class="device-slot">
+              <div class="device device--stack device--single" aria-hidden="true">
+                <div class="device__frame">
+                  <span class="device__metal"></span>
+                  <div class="device__screen">
+                    <img class="device__ui" src="assets/stills/call-answer.png" width="360" height="780" alt="" loading="lazy" decoding="async">
+                    <span class="device__glare"></span>
+                    <span class="device__punch"></span>
+                    <span class="device__pill"></span>
+                  </div>
+                  <span class="device__btn device__btn--power"></span>
+                  <span class="device__btn device__btn--volup"></span>
+                  <span class="device__btn device__btn--voldown"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="how-card">
+          <div class="how-card__head">
+            <span class="how__num" aria-hidden="true">03</span>
+            <h3>The work continues.</h3>
+          </div>
+          <p>Your answer goes straight back to the agent, and it picks up where it left off.</p>
+          <div class="device-fit device-fit--stack">
+            <div class="device-slot">
+              <div class="device device--stack device--single" aria-hidden="true">
+                <div class="device__frame">
+                  <span class="device__metal"></span>
+                  <div class="device__screen">
+                    <img class="device__ui" src="assets/stills/call-ended.png" width="360" height="780" alt="" loading="lazy" decoding="async">
+                    <span class="device__glare"></span>
+                    <span class="device__punch"></span>
+                    <span class="device__pill"></span>
+                  </div>
+                  <span class="device__btn device__btn--power"></span>
+                  <span class="device__btn device__btn--volup"></span>
+                  <span class="device__btn device__btn--voldown"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 4 · Features (one screen, three cards) ---------------------- -->
+  <section class="features" id="features" aria-labelledby="features-title">
+    <div class="wrap features__wrap">
+      <div class="features__head">
+        <p class="chapter"><span class="chapter__num" aria-hidden="true">03</span>Features</p>
+        <h2 class="features__title" id="features-title">Everything in one view.</h2>
+        <p class="features__sub">Simple controls, plain behavior.</p>
+      </div>
+
+      <div class="features__grid">
+
+        <!-- 1 · Connections: the beam hub, unchanged -->
+        <article class="tile tile--hub">
+          <div class="tile__art">
+            <div class="bh" data-beamhub>
+              <svg class="bh-svg" aria-hidden="true"></svg>
+
+              <div class="bh-node" data-node data-curve="-75" data-end-y="-10" style="left:12%;top:16%"><img src="assets/icons/agents/claude.svg" alt=""><span class="bh-label">Claude</span><i class="bh-dot bh-dot--online"></i></div>
+              <div class="bh-node" data-node style="left:12%;top:50%"><img src="assets/icons/agents/cursor.svg" alt=""><span class="bh-label">Cursor</span><i class="bh-dot bh-dot--busy"></i></div>
+              <div class="bh-node" data-node data-curve="75" data-end-y="10" style="left:12%;top:84%"><img src="assets/icons/agents/opencode.svg" alt=""><span class="bh-label">OpenCode</span><i class="bh-dot bh-dot--online"></i></div>
+
+              <div class="bh-node bh-hub" data-hub style="left:50%;top:50%"><img src="assets/icon.png" alt=""><span class="bh-label">AgentCall</span></div>
+
+              <div class="bh-node" data-node data-reverse data-curve="-75" data-end-y="-10" style="left:88%;top:16%"><img src="assets/icons/agents/chatgpt.svg" alt=""><span class="bh-label">ChatGPT</span><i class="bh-dot bh-dot--online"></i></div>
+              <div class="bh-node" data-node data-reverse style="left:88%;top:50%"><img src="assets/icons/agents/grokbot.svg" alt=""><span class="bh-label">Grok Bot</span><i class="bh-dot bh-dot--online"></i></div>
+              <div class="bh-node" data-node data-reverse data-curve="75" data-end-y="10" style="left:88%;top:84%"><img src="assets/icons/agents/hermes-agent.svg" alt=""><span class="bh-label">Hermes Agent</span><i class="bh-dot"></i></div>
+            </div>
+          </div>
+          <div class="tile__copy">
+            <h3 class="tile__title">One phone for every agent.</h3>
+            <p class="tile__line">Claude, ChatGPT, Cursor, OpenCode, Grok Bot, or Hermes Agent.</p>
+            <ul class="bh-legend" aria-label="Agent status">
+              <li><i class="bh-dot bh-dot--online" aria-hidden="true"></i>Online</li>
+              <li><i class="bh-dot bh-dot--busy" aria-hidden="true"></i>Busy</li>
+              <li><i class="bh-dot" aria-hidden="true"></i>Offline</li>
+            </ul>
+            <p class="tile__note">Product names are trademarks of their owners.</p>
+          </div>
+        </article>
+
+        <!-- 2 · Quiet hours -->
+        <article class="tile tile--night">
+          <div class="tile__art">
+            <div class="night" data-night style="--n:0">
+              <span class="night__stars" aria-hidden="true">
+                <i style="left:8%;top:30%"></i>
+                <i style="left:17%;top:12%"></i>
+                <i style="left:26%;top:44%"></i>
+                <i style="left:38%;top:16%"></i>
+                <i style="left:47%;top:32%"></i>
+                <i style="left:59%;top:9%"></i>
+                <i style="left:68%;top:38%"></i>
+                <i style="left:78%;top:14%"></i>
+                <i style="left:88%;top:33%"></i>
+                <i class="is-big" style="left:53%;top:48%"></i>
+              </span>
+              <span class="night__dawn" aria-hidden="true"></span>
+              <svg class="night__scene" viewBox="0 0 520 190" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+                <path class="night__track" d="M32 168C152 -22 368 -22 488 168"/>
+                <line class="night__horizon" x1="10" y1="169" x2="510" y2="169"/>
+                <path class="night__trail" data-night-trail d="M32 168C152 -22 368 -22 488 168"/>
+                <g class="night__moon" data-night-moon>
+                  <circle class="night__halo" r="26"></circle>
+                  <circle class="night__disc" r="11"></circle>
+                </g>
+              </svg>
+              <span class="night__clock" data-night-clock>22:00</span>
+              <span class="night__pill" data-night-pill>Claude · 07:00</span>
+            </div>
+          </div>
+          <div class="tile__copy">
+            <h3 class="tile__title">Quiet hours</h3>
+            <p class="tile__line">Calls wait until you’re ready.</p>
+          </div>
+        </article>
+
+        <!-- 3 · Remind me: the reminder ruler, unchanged -->
+        <article class="tile tile--remind">
+          <div class="tile__art">
+            <div class="rr" data-ruler>
+              <div class="rr__window" aria-hidden="true"><div class="rr__strip"></div><i class="rr__marker"></i></div>
+              <div class="rr__row"><button class="rr__btn" type="button" tabindex="-1">Remind me</button><div class="rr__digits" aria-hidden="true">15:00</div></div>
+              <i class="rr__cursor" aria-hidden="true"></i>
+              <div class="rr__call" aria-hidden="true">Claude is calling again</div>
+            </div>
+          </div>
+          <div class="tile__copy">
+            <h3 class="tile__title">Remind me later</h3>
+            <p class="tile__line">Not now? It calls back in 5, 15 or 60 minutes.</p>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 5 · The close ------------------------------------------------- -->
+  <section class="start" id="start" aria-labelledby="start-title">
+    <div class="start__area">
+      <div class="start__card">
+        <div class="flow flow--close" data-flow-lines aria-hidden="true" data-mirror="1" data-position="-1" data-max-alpha="0.08"></div>
+
+        <div class="start__mark" data-start-mark aria-hidden="true">
+          <svg class="start__mark-svg" data-start-svg viewBox="0 0 1024 1024" focusable="false">
+            <g transform="translate(-225.406,-186.063) scale(1.157969)">
+              <circle class="sm-part sm-dot" data-sm-dot="a" cx="882.5" cy="433.5" r="110.5"/>
+              <circle class="sm-part sm-dot" data-sm-dot="b" cx="389" cy="754" r="112"/>
+              <path class="sm-part sm-swoosh" data-sm-path="a" d="M 277.00 628.21 C 283.13 625.79 290.58 620.05 295.05 614.30 C 296.68 612.21 302.07 604.38 307.04 596.90 C 312.00 589.42 320.83 577.27 326.66 569.90 C 339.20 554.04 366.24 526.71 381.00 514.99 C 445.22 463.96 524.14 444.89 596.00 463.03 C 607.39 465.90 618.61 469.53 637.01 476.30 C 658.23 484.09 674.67 483.46 692.50 474.17 C 707.90 466.15 720.63 448.06 723.15 430.61 C 727.91 397.61 702.76 348.83 664.00 315.89 C 633.85 290.26 595.65 273.64 555.04 268.47 C 538.68 266.39 506.34 266.88 490.00 269.47 C 460.17 274.19 428.74 284.90 402.00 299.47 C 362.46 321.01 327.62 351.61 298.37 390.50 C 269.46 428.93 246.21 476.67 232.14 526.50 C 225.60 549.66 220.26 583.23 221.32 594.54 C 222.83 610.74 232.86 624.06 247.42 629.22 C 254.51 631.74 269.35 631.23 277.00 628.21 Z"/>
+              <path class="sm-part sm-swoosh" data-sm-path="b" d="M 784.44 936.42 C 868.97 924.80 943.36 870.85 995.97 783.00 C 1028.58 728.55 1052.27 653.01 1052.43 603.00 C 1052.47 590.12 1052.21 587.86 1050.16 582.75 C 1045.79 571.86 1037.37 563.54 1026.50 559.40 C 1019.33 556.67 1006.44 556.90 998.75 559.90 C 987.43 564.32 982.90 569.15 971.01 589.50 C 921.02 675.09 849.95 727.97 766.50 741.67 C 749.72 744.42 714.00 744.16 696.50 741.16 C 676.86 737.79 660.21 732.85 638.50 723.99 C 625.51 718.68 611.72 716.42 601.73 717.97 C 587.04 720.25 577.81 724.96 567.50 735.42 C 554.38 748.74 548.62 765.57 550.88 783.94 C 553.83 807.85 568.66 837.58 590.89 864.15 C 625.29 905.25 678.50 932.86 733.00 937.90 C 746.08 939.10 769.87 938.42 784.44 936.42 Z"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="start__top rise" data-close-rise>
+          <div class="rise__in">
+            <p class="chapter start__label"><span class="chapter__num" aria-hidden="true">04</span>Get started</p>
+            <p class="start__meta">Android 8.0+ · MIT</p>
+          </div>
+        </div>
+
+        <div class="start__body">
+          <div class="rise" data-close-rise><div class="rise__in"><h2 class="start__title" id="start-title">Give the work a way to reach you.</h2></div></div>
+          <div class="rise" data-close-rise><div class="rise__in"><p class="start__sub">Open source. Self-hosted.</p><p class="start__fine"><span class="start__req">Android 8.0+ phone · MCP-compatible agent · self-hosted backend</span><span class="start__note">No app-store release yet. The source and build steps are on GitHub. <a href="https://github.com/patil-shubham-dev/AgentCall/releases" target="_blank" rel="noopener">Watch releases<span class="sr-only"> (opens in a new tab)</span></a> for the first store build.</span></p></div></div>
+        </div>
+
+        <div class="start__bottom">
+          <div class="rise start__actions-wrap" data-close-rise>
+            <div class="rise__in start__actions">
+              <a class="button button--primary" href="https://github.com/patil-shubham-dev/AgentCall#build-the-android-app" target="_blank" rel="noopener">Build for Android<span class="sr-only"> (opens in a new tab)</span></a>
+              <a class="link-arrow" href="https://github.com/patil-shubham-dev/AgentCall#readme" target="_blank" rel="noopener">
+                <span>Read the setup guide</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+                <span class="sr-only"> (opens in a new tab)</span>
+              </a>
+            </div>
+          </div>
+          <p class="start__steps">
+            <span>01 Build the app</span>
+            <span>02 Connect your agent</span>
+            <span>03 Take the call</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scene 5 — Questions ------------------------------------------------ -->
+  <section class="faq" id="faq" aria-labelledby="faq-title">
+    <div class="wrap faq__inner">
+      <div class="faq__intro">
+        <p class="chapter"><span class="chapter__num" aria-hidden="true">05</span>Questions</p>
+        <h2 class="faq__title" id="faq-title">Before you build.</h2>
+        <p class="faq__lede">The short answers. The README has the long ones.</p>
+      </div>
+
+      <div class="faq__list">
+        <details class="faq__item" name="faq" id="faq-agents">
+          <summary>
+            <span class="faq__q">Which agents can call me?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>Any MCP-compatible client or service that can reach your backend: Claude, ChatGPT, Cursor, OpenCode, or a custom MCP or REST integration.</p>
+          </div>
+        </details>
+
+        <details class="faq__item" name="faq" id="faq-server">
+          <summary>
+            <span class="faq__q">Do I need my own server?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>Yes. AgentCall is self-hosted: the backend runs on Node.js 20+, with Docker Compose for the API, Caddy, and coturn. PostgreSQL is optional. The Android app connects to your host. There is no AgentCall cloud. The <a href="https://github.com/patil-shubham-dev/AgentCall#production-deployment" target="_blank" rel="noopener">deployment guide<span class="sr-only"> (opens in a new tab)</span></a> covers the full stack.</p>
+          </div>
+        </details>
+
+        <details class="faq__item" name="faq" id="faq-cost">
+          <summary>
+            <span class="faq__q">Is it free?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>The source is MIT licensed and free to self-host. You cover your own hardware and hosting.</p>
+          </div>
+        </details>
+
+        <details class="faq__item" name="faq" id="faq-store">
+          <summary>
+            <span class="faq__q">Can I install it from a store?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>Not yet. There is no app-store release. Build the Android app from source; Android 8.0+ is supported. The <a href="https://github.com/patil-shubham-dev/AgentCall#build-the-android-app" target="_blank" rel="noopener">build steps<span class="sr-only"> (opens in a new tab)</span></a> live in the README, and you can <a href="https://github.com/patil-shubham-dev/AgentCall/releases" target="_blank" rel="noopener">watch releases<span class="sr-only"> (opens in a new tab)</span></a> for the first store build.</p>
+          </div>
+        </details>
+
+        <details class="faq__item" name="faq" id="faq-iphone">
+          <summary>
+            <span class="faq__q">Does it work on iPhone?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>There is no iOS app in the repository yet. Android is the only mobile client today; iOS is on the roadmap.</p>
+          </div>
+        </details>
+
+        <details class="faq__item" name="faq" id="faq-voice">
+          <summary>
+            <span class="faq__q">What happens to my voice?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>Speech recognition and Piper text-to-speech run on the phone, not in a cloud service. Transcripts and call events stay on the backend you host. Read the <a href="privacy.html">privacy note</a> for the full data path.</p>
+          </div>
+        </details>
+
+        <details class="faq__item" name="faq" id="faq-start">
+          <summary>
+            <span class="faq__q">How do I start?</span>
+            <span class="faq__sign" aria-hidden="true"></span>
+          </summary>
+          <div class="faq__answer">
+            <p>Run the backend, then build the Android app. The short version:</p>
+            <div class="code-block">
+              <button class="code-copy" type="button" data-copy hidden>Copy</button>
+              <span class="code-copy__status sr-only" role="status" aria-live="polite"></span>
+              <pre><code>cd backend
+npm install
+cp .env.example .env
+npm run dev</code></pre>
+            </div>
+            <p class="faq__note">On Windows PowerShell, copy the env file with <code>Copy-Item .env.example .env</code>.</p>
+            <p>Set a strong <code>SERVICE_TOKEN</code> in <code>backend/.env</code> first. For the phone, run <code>./gradlew :app:assembleDebug</code> in <code>mobile/android</code>. The <a href="https://github.com/patil-shubham-dev/AgentCall#quick-start" target="_blank" rel="noopener">README<span class="sr-only"> (opens in a new tab)</span></a> has the full sequence.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer__top">
+      <div class="footer__brand">
+        <a class="footer__brand-link" href="#top" aria-label="AgentCall, back to top">
+          <img class="footer__mark" src="assets/icon.png" width="40" height="40" alt="">
+          <span class="footer__brand-name">AgentCall</span>
+        </a>
+        <p class="footer__copyright">© 2026 AgentCall · MIT licensed</p>
+      </div>
+
+      <nav class="footer__nav" aria-label="Footer">
+        <div class="footer__col">
+          <h3>Pages</h3>
+          <a href="#idea">The idea</a>
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#start">Get started</a>
+          <a href="#faq">Questions</a>
+        </div>
+        <div class="footer__col">
+          <h3>Project</h3>
+          <a href="https://github.com/patil-shubham-dev/AgentCall" target="_blank" rel="noopener">GitHub<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/releases" target="_blank" rel="noopener">Releases<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/ROADMAP.md" target="_blank" rel="noopener">Roadmap<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/issues" target="_blank" rel="noopener">Issues<span class="sr-only"> (opens in a new tab)</span></a>
+        </div>
+        <div class="footer__col">
+          <h3>Docs</h3>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/docs/README.md" target="_blank" rel="noopener">Documentation<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/DEPLOYMENT_GUIDE.md" target="_blank" rel="noopener">Deployment<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/MCP_API_SPEC.md" target="_blank" rel="noopener">MCP API<span class="sr-only"> (opens in a new tab)</span></a>
+        </div>
+        <div class="footer__col">
+          <h3>Legal</h3>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/LICENSE" target="_blank" rel="noopener">MIT License<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="privacy.html">Privacy</a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/SECURITY.md" target="_blank" rel="noopener">Security<span class="sr-only"> (opens in a new tab)</span></a>
+          <a href="https://github.com/patil-shubham-dev/AgentCall/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing<span class="sr-only"> (opens in a new tab)</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <div class="footer__giant" data-footer-spotlight aria-hidden="true">
+    <span class="footer__giant-base">AgentCall</span>
+    <span class="footer__giant-lit">AgentCall</span>
+  </div>
+</footer>
+
+<script>
+/* The splash starts in the head, before the page exists. Mark the parsed
+   page inert immediately instead of waiting for the deferred site script. */
+(function () {
+  if (!document.documentElement.classList.contains("intro-open")) return;
+  [".skip-link", ".nav", "#main", ".footer"].forEach(function (selector) {
+    var el = document.querySelector(selector);
+    if (el) el.setAttribute("inert", "");
+  });
+})();
+</script>
+
+<script src="ui/scenarios.js?v=4"></script>
+<script src="assets/vendor/gsap.min.js?v=4"></script>
+<script src="assets/vendor/ScrollTrigger.min.js?v=4"></script>
+<script src="assets/vendor/Observer.min.js?v=4"></script>
+<script src="assets/vendor/MotionPathPlugin.min.js?v=4"></script>
+<script src="assets/vendor/DrawSVGPlugin.min.js?v=4"></script>
+<script src="assets/tiles/beam-hub.js?v=4"></script>
+<script src="assets/tiles/remind-ruler.js?v=4"></script>
+<script src="assets/tiles/flow-lines.js?v=4"></script>
+<script src="assets/features.js?v=4"></script>
+<script src="assets/tiles/paging.js?v=4"></script>
+<script src="assets/phone.js?v=4"></script>
+<script src="assets/site.js?v=4"></script>
+<script src="assets/enhance.js?v=4"></script>
+</body>
+</html>

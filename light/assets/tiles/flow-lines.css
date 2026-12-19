@@ -1,0 +1,13 @@
+/* AgentCall · Flow lines v2 (canvas). Put the layers as the first children of the hero (or any section). */
+.flow { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+
+/* Layer A: flows top-right -> bottom-left, strongest on the right/bottom, fades toward the top-left */
+.flow--a {
+  -webkit-mask-image: linear-gradient(to bottom left, #000 0%, #000 38%, transparent 78%);
+          mask-image: linear-gradient(to bottom left, #000 0%, #000 38%, transparent 78%);
+}
+/* Layer B: the opposite direction (top-left -> bottom-right), strongest in the upper-left, fades toward the bottom-right */
+.flow--b {
+  -webkit-mask-image: linear-gradient(to bottom right, #000 0%, #000 20%, transparent 60%);
+          mask-image: linear-gradient(to bottom right, #000 0%, #000 20%, transparent 60%);
+}

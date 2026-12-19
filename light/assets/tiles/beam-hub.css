@@ -1,0 +1,27 @@
+/* AgentCall · Beam hub. Uses site tokens when present, with fallbacks. */
+.bh { position: relative; width: 100%; max-width: 920px; margin-inline: auto; aspect-ratio: 16 / 9; --bh-n: 64px; --bh-hub: 104px; }
+.bh-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.bh-node {
+  position: absolute; z-index: 1; transform: translate(-50%, -50%);
+  width: var(--bh-n); height: var(--bh-n); border-radius: 50%;
+  display: grid; place-items: center;
+  background: #fff; border: 1px solid var(--line, #E5E5EA);
+  box-shadow: 0 14px 28px -16px rgba(14, 14, 14, .35), 0 1px 0 rgba(255, 255, 255, .9) inset;
+}
+.bh-node img { width: 50%; height: 50%; object-fit: contain; display: block; }
+.bh-node--token { font: 600 18px/1 var(--font, Inter, system-ui, sans-serif); color: var(--ink, #1D1D1F); }
+.bh-hub { --bh-n: var(--bh-hub); z-index: 2; border-color: transparent; box-shadow: 0 0 0 1px var(--line, #E5E5EA), 0 24px 48px -20px rgba(107, 91, 214, .55); }
+.bh-hub img { width: 56%; height: 56%; }
+.bh-label {
+  position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font: 500 13px/1 var(--font, Inter, system-ui, sans-serif); color: var(--ink-2, #6E6E73);
+}
+.bh-dot { position: absolute; right: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; background: #C7C7CC; }
+.bh-dot--online { background: #34C759; }
+.bh-dot--busy { background: #FF9F0A; }
+.bh-ring { position: absolute; inset: -1px; border-radius: 50%; border: 1.5px solid var(--accent, #6B5BD6); opacity: 0; pointer-events: none; }
+@media (max-width: 720px) {
+  .bh { --bh-n: 44px; --bh-hub: 72px; aspect-ratio: 4 / 3.4; }
+  .bh-label { font-size: 11px; top: calc(100% + 8px); }
+  .bh-dot { width: 9px; height: 9px; }
+}

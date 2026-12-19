@@ -1,0 +1,12 @@
+{
+  "name": "agentcall-site-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "axe-core": "^4.10.2",
+    "playwright-core": "^1.65.1"
+  }
+}

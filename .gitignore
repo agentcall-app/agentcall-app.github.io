@@ -1,0 +1,41 @@
+# Generated deploy output
+dist/
+
+# Dependencies
+node_modules/
+
+# Local archive staging of removed hand-written files
+_removed/
+
+# Local agent skills/tooling
+.agents/
+
+# Backups
+*.bak
+*.bak-*
+
+# Logs
+*.log
+logs/
+
+# Screenshots and test output
+shots/
+**/shots/
+.shots/
+lab-shots/
+light/.qa/
+light/.shots/
+light/lab-shots/
+light/qa/node_modules/
+light/qa/shots/
+light/qa/*.log
+light-backup/
+test-results/
+playwright-report/
+
+# Environment files
+.env*
+
+# OS/editor noise
+.DS_Store
+Thumbs.db

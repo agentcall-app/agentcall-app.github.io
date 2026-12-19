@@ -1,0 +1,2891 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentCall — Ongoing call</title>
+<meta name="description" content="AgentCall ongoing call screen — two dithered voice fields, AI above and human below.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/icon.png" type="image/png">
+<script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('is-embed');</script>
+<script src="scenarios.js?v=4"></script>
+<style>
+  @font-face { font-family: 'Inter'; src: url('../assets/fonts/inter-400.woff2?v=4') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url('../assets/fonts/inter-500.woff2?v=4') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+  :root {
+    --screen-bg: #0e0f12;
+    --surface: #191b20;
+    --surface-raised: #202329;
+    --outline: rgba(255, 255, 255, 0.12);
+    --on-surface: #f1f2f4;
+    --muted: #9ca1ab;
+    --ai: #7967de;
+    --ai-bright: #9a8bf2;
+    --human: #efe9df;
+    --decline: #ff6b6b;
+    --decline-icon: #16181c;
+    --amber: #e8b04b;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    background: #08090b;
+    color: var(--on-surface);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button { font: inherit; }
+  p { margin: 0; }
+
+  .defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  /* 360 × 800 artboard, scaled to fit small viewports. */
+  .stage {
+    --s: 1;
+    min-height: 100svh;
+    padding: 20px;
+    display: grid;
+    place-items: center;
+  }
+
+  .frame {
+    width: calc(360px * var(--s));
+    height: calc(800px * var(--s));
+    flex: 0 0 auto;
+  }
+
+  .screen-shell {
+    position: relative;
+    width: 360px;
+    height: 800px;
+    border-radius: 26px;
+    background: var(--screen-bg);
+    box-shadow: 0 30px 64px -30px rgba(0, 0, 0, 0.9),
+      0 0 0 1px #2a2c31;
+    overflow: hidden;
+    isolation: isolate;
+    transform: scale(var(--s));
+    transform-origin: top left;
+  }
+
+  .screen {
+    position: relative;
+    width: 360px;
+    height: 800px;
+    overflow: hidden;
+    background: var(--screen-bg);
+    color: var(--on-surface);
+    font-family: 'Inter', sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .statusbar {
+    height: 26px;
+    padding: 0 16px 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: rgba(241, 242, 244, 0.72);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    user-select: none;
+  }
+  .sysicons {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: rgba(241, 242, 244, 0.72);
+  }
+  .sysicons svg { display: block; }
+
+  .gesture {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    width: 108px;
+    height: 4px;
+    margin-left: -54px;
+    border-radius: 2px;
+    background: #f1f2f4;
+    mix-blend-mode: difference;
+    opacity: 0.5;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .app {
+    position: relative;
+    height: 774px; /* 800 − 26 status bar */
+    padding: 0 24px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Voice fields ---------------------------------------------------------
+     Two full-bleed dither fields: AI hangs from the top, the human rises
+     from the bottom. They are painted by canvas; the CSS only reserves the
+     exact band each one may use. */
+  .wave {
+    position: absolute;
+    left: 0;
+    width: 360px;
+    height: 180px;
+    display: block;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .wave-top { top: 0; }
+  .wave-bottom { bottom: 0; }
+
+  .callhead {
+    position: relative;
+    z-index: 1;
+    margin-top: 182px; /* 2px of air under the top field */
+    height: 46px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mark {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    display: block;
+  }
+
+  .who {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .name {
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    color: var(--on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .presence {
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .presence-dot {
+    width: 5px;
+    height: 5px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--ai-bright);
+    transition: background-color 0.2s ease;
+  }
+
+  .duration {
+    flex: 0 0 auto;
+    align-self: center;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+    color: var(--on-surface);
+  }
+
+  /* Live transcript ------------------------------------------------------ */
+  .live {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 0 6px;
+  }
+
+  .prev {
+    width: 300px;
+    height: 40px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.28s ease;
+    text-wrap: pretty;
+  }
+
+  .now {
+    margin-top: 22px;
+    min-height: 118px;
+    width: 312px;
+  }
+  .now, .prev { cursor: pointer; }
+  .now.swap { animation: swap-in 0.4s var(--ease-out) both; }
+  @keyframes swap-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .speaker {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ai-bright);
+    transition: color 0.2s ease;
+  }
+
+  .caption {
+    margin-top: 10px;
+    min-height: 90px;
+    /* Three lines on the stage; the thread keeps the whole line. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    font-size: 22px;
+    line-height: 30px;
+    font-weight: 500;
+    letter-spacing: -0.15px;
+    color: var(--on-surface);
+    text-wrap: balance;
+  }
+
+  .live[data-speaker='human'] .speaker { color: var(--human); }
+
+  /* Transcript hidden is a real state, not a blank screen. */
+  .hidden-state {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .hidden-state svg { color: var(--muted); }
+  .hidden-state p {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--on-surface);
+  }
+  .hidden-state span {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted);
+  }
+  .show-transcript {
+    margin-top: 10px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ai-bright);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .show-transcript:hover { background: rgba(255, 255, 255, 0.05); }
+  .show-transcript:focus-visible { outline: 2px solid var(--ai-bright); outline-offset: 2px; }
+
+  .live.is-hidden .prev,
+  .live.is-hidden .now { display: none; }
+  .live.is-hidden .hidden-state { display: flex; }
+
+  /* Reply entry ----------------------------------------------------------
+     No field until it is asked for. The More sheet opens it; it borrows its
+     height from the live turn, so the controls and waves never move. */
+  .replybar {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .stage-composer {
+    width: 100%;
+    max-width: 312px;
+    margin: 0;
+    transform: translateY(6px);
+    opacity: 0;
+    transition: transform 0.22s var(--ease-out), opacity 0.18s ease;
+  }
+  .stage-composer.open { transform: none; opacity: 1; }
+  .stage-field {
+    position: relative;
+    padding: 11px 0;
+    border-radius: 16px;
+    background: var(--surface-raised);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+    transition: box-shadow 0.18s ease;
+  }
+  .stage-field:focus-within {
+    box-shadow: inset 0 0 0 1px rgba(154, 139, 242, 0.55);
+  }
+  .stage-input {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    min-height: 22px;
+    max-height: 88px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--on-surface);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 400;
+    outline: none;
+    resize: none;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    caret-color: var(--ai-bright);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+  .stage-input::selection { background: rgba(121, 103, 222, 0.4); }
+  .stage-input::-webkit-scrollbar { width: 4px; }
+  .stage-input::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.22);
+  }
+  /* The sent text is lifted onto a canvas and dissolves from the right. */
+  .stage-vanish {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    border-radius: 16px;
+    pointer-events: none;
+  }
+  .stage-field.is-vanishing .stage-input { caret-color: transparent; }
+  .stage-field.is-settling .stage-input {
+    transition: height 0.2s var(--ease-out);
+  }
+  .stage-ghost {
+    position: absolute;
+    z-index: 0;
+    left: 14px;
+    right: 14px;
+    top: 11px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .app.is-composing .prev { display: none; }
+  .app.is-composing .now { margin-top: 8px; }
+  .live:focus { outline: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .stage-composer,
+    .stage-ghost,
+    .stage-field { transition: none; }
+  }
+
+  /* Call controls -------------------------------------------------------- */
+  .controls {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    height: 76px;
+    margin-bottom: 196px; /* 180px field + 16px air */
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .control {
+    width: 72px;
+    height: 76px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--muted);
+  }
+
+  .disc {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--surface-raised);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+    display: grid;
+    place-items: center;
+    color: var(--on-surface);
+    transition: background-color 0.18s ease, color 0.18s ease,
+      transform 0.12s ease;
+  }
+  .disc svg { width: 22px; height: 22px; display: block; }
+
+  .audio-glyph { display: block; width: 22px; height: 22px; }
+  .audio-glyph svg { display: none; }
+  .audio-glyph[data-glyph-route='earpiece'] .g-earpiece,
+  .audio-glyph[data-glyph-route='speaker'] .g-speaker,
+  .audio-glyph[data-glyph-route='bluetooth'] .g-bluetooth { display: block; }
+
+  .control:hover .disc { background: #262930; }
+  .control:active .disc { transform: scale(0.96); }
+  .control:focus-visible { outline: none; }
+  .control:focus-visible .disc {
+    outline: 2px solid var(--ai-bright);
+    outline-offset: 3px;
+  }
+
+  .control span {
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+
+  .control[aria-pressed='true'] .disc {
+    background: rgba(121, 103, 222, 0.16);
+    color: var(--ai-bright);
+    box-shadow: inset 0 0 0 1px rgba(154, 139, 242, 0.32);
+  }
+  .control .i-muted { display: none; }
+  .control[data-muted='true'] .i-unmuted { display: none; }
+  .control[data-muted='true'] .i-muted { display: block; }
+
+  .control-end .disc {
+    background: var(--decline);
+    color: var(--decline-icon);
+    box-shadow: none;
+  }
+  .control-end:hover .disc { background: #ff7f7f; }
+  .control-end:focus-visible .disc {
+    outline: 2px solid var(--on-surface);
+    outline-offset: 3px;
+  }
+  .control-end .disc svg { transform: rotate(135deg); }
+  .control-end > span:last-child { color: #c98282; }
+
+  .controls.is-ended {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* More sheet ----------------------------------------------------------- */
+  .sheet {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: flex-end;
+  }
+  .sheet[hidden] { display: none; }
+
+  .sheet-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.62);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .sheet-panel {
+    position: relative;
+    width: 100%;
+    min-height: 312px;
+    padding: 10px 24px 24px;
+    border-radius: 28px 28px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.4);
+    transform: translateY(14px);
+    transition: transform 0.22s var(--ease-out);
+  }
+  .sheet.open .sheet-scrim { opacity: 1; }
+  .sheet.open .sheet-panel { transform: translateY(0); }
+
+  .sheet-handle {
+    width: 32px;
+    height: 4px;
+    margin: 0 auto 18px;
+    border-radius: 2px;
+    background: rgba(156, 161, 171, 0.4);
+  }
+  .sheet-panel h3 {
+    margin: 0 0 12px;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--on-surface);
+  }
+
+  .sheet-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sheet-row {
+    width: 100%;
+    min-height: 56px;
+    padding: 0 12px 0 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--on-surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sheet-row:hover { background: rgba(255, 255, 255, 0.05); }
+  .sheet-row:focus-visible {
+    outline: 2px solid var(--ai-bright);
+    outline-offset: -2px;
+  }
+  .sheet-row > svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    color: var(--muted);
+  }
+  .sheet-row > span:first-of-type { flex: 1 1 auto; }
+
+  .switch {
+    width: 40px;
+    height: 24px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    background: #34373d;
+    position: relative;
+    transition: background-color 0.18s ease;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--on-surface);
+    transition: transform 0.18s var(--ease-out);
+  }
+  .sheet-row[aria-checked='true'] .switch { background: var(--ai); }
+  .sheet-row[aria-checked='true'] .switch::after { transform: translateX(16px); }
+
+  /* Audio route rows ----------------------------------------------------- */
+  .row-value {
+    flex: 0 0 auto;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .sheet-row .row-chevron {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: rgba(156, 161, 171, 0.7);
+  }
+  .route-row { min-height: 64px; }
+  .route-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .route-name {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--on-surface);
+  }
+  .route-sub {
+    margin-top: 1px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .sheet-row .route-check {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    color: var(--ai-bright);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .sheet-row[aria-checked='true'] .route-check { opacity: 1; }
+
+  /* Conversation ---------------------------------------------------------
+     Slides in below the call header, so the agent, timer and both voice
+     fields stay visible while the user reads back through the call. */
+  .thread {
+    position: absolute;
+    top: 254px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+  }
+  .thread[hidden] { display: none; }
+  .thread:focus { outline: none; }
+
+  .thread-panel {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 24px 24px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.46),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transform: translateY(18px);
+    opacity: 0;
+    transition: transform 0.26s var(--ease-out), opacity 0.2s ease;
+  }
+  .thread.open .thread-panel { transform: none; opacity: 1; }
+
+  .thread-handle {
+    width: 32px;
+    height: 4px;
+    margin: 8px auto 2px;
+    flex: 0 0 auto;
+    border-radius: 2px;
+    background: rgba(156, 161, 171, 0.32);
+  }
+
+  .thread-head {
+    flex: 0 0 auto;
+    padding: 6px 12px 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--outline);
+  }
+  .thread-heading { flex: 1 1 auto; min-width: 0; }
+  .thread-title {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    color: var(--on-surface);
+  }
+  .thread-sub {
+    margin-top: 1px;
+    font-size: 11px;
+    line-height: 15px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .thread-close {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .thread-close svg { width: 20px; height: 20px; display: block; }
+  .thread-close:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--on-surface);
+  }
+  .thread-close:focus-visible {
+    outline: 2px solid var(--ai-bright);
+    outline-offset: 1px;
+  }
+
+  .thread-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 24px 24px;
+    scrollbar-width: none;
+  }
+  .thread-scroll::-webkit-scrollbar { width: 0; height: 0; }
+  .thread-list { margin: 0; padding: 0; list-style: none; }
+
+  .msg {
+    padding: 14px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .msg:first-child { padding-top: 16px; border-top: 0; }
+  .msg-meta { display: flex; align-items: center; gap: 6px; }
+  .msg-dot {
+    width: 5px;
+    height: 5px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--ai-bright);
+  }
+  .msg[data-speaker='human'] .msg-dot { background: var(--human); }
+  .msg-who {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ai-bright);
+  }
+  .msg[data-speaker='human'] .msg-who { color: var(--human); }
+  .msg-time {
+    margin-left: auto;
+    font-size: 11px;
+    line-height: 15px;
+    font-weight: 500;
+    color: rgba(156, 161, 171, 0.85);
+    font-variant-numeric: tabular-nums;
+  }
+  .msg-text {
+    margin-top: 5px;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
+    color: var(--on-surface);
+    text-wrap: pretty;
+  }
+  .msg[data-live='true'] .msg-text { color: #ffffff; }
+
+  .thread-compose {
+    flex: 0 0 auto;
+    padding: 10px 16px 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px solid var(--outline);
+  }
+  .thread-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--surface-raised);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    color: var(--on-surface);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 400;
+    outline: none;
+  }
+  .thread-input::placeholder { color: var(--muted); }
+  .thread-input:focus {
+    box-shadow: inset 0 0 0 1px rgba(154, 139, 242, 0.55);
+  }
+
+  .send {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #5b4bc4;
+    color: var(--on-surface);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 0.18s ease;
+  }
+  .send svg { width: 19px; height: 19px; display: block; }
+  .send:hover { background: #6a5ad4; }
+  .send:disabled {
+    background: #2b2e36;
+    color: #6e737d;
+    cursor: default;
+  }
+  .send:focus-visible { outline: 2px solid var(--ai-bright); outline-offset: 2px; }
+
+  .jump-live {
+    position: absolute;
+    left: 50%;
+    bottom: 84px;
+    z-index: 1;
+    height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: var(--surface-raised);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 6px 18px rgba(0, 0, 0, 0.4);
+    color: var(--on-surface);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+  .jump-live::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 999px;
+  }
+  .jump-live[hidden] { display: none; }
+  .jump-live svg { width: 14px; height: 14px; display: block; }
+  .jump-live:focus-visible { outline: 2px solid var(--ai-bright); outline-offset: 2px; }
+
+  /* End state ------------------------------------------------------------ */
+  .ended {
+    position: absolute;
+    top: 228px;
+    left: 0;
+    right: 0;
+    bottom: 196px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .ended[hidden] { display: none; }
+  .ended-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .app.is-ended .live { visibility: hidden; }
+  .app.is-ended .replybar { display: none; }
+  .ended-title {
+    font-size: 22px;
+    line-height: 30px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+    color: var(--on-surface);
+  }
+  .ended-duration {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .replay {
+    margin-top: 18px;
+    height: 48px;
+    min-width: 132px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 999px;
+    background: #5b4bc4;
+    color: var(--on-surface);
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.18s ease;
+  }
+  .replay:hover { background: #6a5ad4; }
+  .replay:focus-visible { outline: 2px solid var(--ai-bright); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+    .now.swap { animation: none; }
+  }
+
+  @media (max-width: 400px), (max-height: 880px) {
+    .stage {
+      --s: min(calc((100vw - 32px) / 360px), calc((100svh - 40px) / 800px));
+      padding: 20px 16px;
+    }
+  }
+
+  /* Embedded artboard: the screen only, at 360 x 780. */
+  html.is-embed, html.is-embed body {
+    width: 360px;
+    height: 780px;
+    background: transparent;
+    overflow: hidden;
+  }
+  html.is-embed .stage {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+  html.is-embed .frame { width: 360px; height: 780px; }
+  html.is-embed .screen-shell {
+    width: 360px;
+    height: 780px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
+    transform: none;
+  }
+  html.is-embed .screen { width: 360px; height: 780px; }
+  html.is-embed .app { height: 754px; }
+  html.is-embed .gesture { display: none; }
+  html.is-embed .ended-decision { display: block; }
+  html.is-embed .ended-steps li { opacity: 1; transform: none; }
+  html.is-embed, html.is-embed * { pointer-events: none !important; }
+  html.is-still *, html.is-still *::before, html.is-still *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ended-decision {
+    display: none;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--ai-bright);
+  }
+  .ended-steps {
+    display: grid;
+    gap: 4px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ended-steps li {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--muted);
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.28s ease, transform 0.28s ease;
+  }
+  .ended-steps li.is-in {
+    opacity: 1;
+    transform: none;
+  }
+  .ended-tick {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    border-radius: 50%;
+    background: rgba(154, 139, 242, 0.18);
+    color: var(--ai-bright);
+  }
+  .ended-tick svg { display: block; width: 10px; height: 10px; }
+  html.is-still .ended-steps li { opacity: 1; transform: none; }
+
+</style>
+</head>
+<body>
+
+<svg class="defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <g id="mark-twotone">
+    <g transform="translate(-225.406,-186.063) scale(1.157969)">
+      <circle cx="882.5" cy="433.5" r="110.5" fill="#7967DE"/>
+      <circle cx="389" cy="754" r="112" fill="#7967DE"/>
+      <path d="M 277.00 628.21 C 283.13 625.79 290.58 620.05 295.05 614.30 C 296.68 612.21 302.07 604.38 307.04 596.90 C 312.00 589.42 320.83 577.27 326.66 569.90 C 339.20 554.04 366.24 526.71 381.00 514.99 C 445.22 463.96 524.14 444.89 596.00 463.03 C 607.39 465.90 618.61 469.53 637.01 476.30 C 658.23 484.09 674.67 483.46 692.50 474.17 C 707.90 466.15 720.63 448.06 723.15 430.61 C 727.91 397.61 702.76 348.83 664.00 315.89 C 633.85 290.26 595.65 273.64 555.04 268.47 C 538.68 266.39 506.34 266.88 490.00 269.47 C 460.17 274.19 428.74 284.90 402.00 299.47 C 362.46 321.01 327.62 351.61 298.37 390.50 C 269.46 428.93 246.21 476.67 232.14 526.50 C 225.60 549.66 220.26 583.23 221.32 594.54 C 222.83 610.74 232.86 624.06 247.42 629.22 C 254.51 631.74 269.35 631.23 277.00 628.21 Z" fill="#EFE9DF"/>
+      <path d="M 784.44 936.42 C 868.97 924.80 943.36 870.85 995.97 783.00 C 1028.58 728.55 1052.27 653.01 1052.43 603.00 C 1052.47 590.12 1052.21 587.86 1050.16 582.75 C 1045.79 571.86 1037.37 563.54 1026.50 559.40 C 1019.33 556.67 1006.44 556.90 998.75 559.90 C 987.43 564.32 982.90 569.15 971.01 589.50 C 921.02 675.09 849.95 727.97 766.50 741.67 C 749.72 744.42 714.00 744.16 696.50 741.16 C 676.86 737.79 660.21 732.85 638.50 723.99 C 625.51 718.68 611.72 716.42 601.73 717.97 C 587.04 720.25 577.81 724.96 567.50 735.42 C 554.38 748.74 548.62 765.57 550.88 783.94 C 553.83 807.85 568.66 837.58 590.89 864.15 C 625.29 905.25 678.50 932.86 733.00 937.90 C 746.08 939.10 769.87 938.42 784.44 936.42 Z" fill="#EFE9DF"/>
+    </g>
+  </g>
+</svg>
+
+<div class="stage">
+  <div class="frame">
+    <div class="screen-shell">
+      <div class="screen" role="group" aria-label="Ongoing call with Claude">
+
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="sysicons">
+            <svg width="14" height="11" viewBox="0 0 14 11" fill="currentColor"><rect x="0" y="7" width="2.2" height="4" rx=".6"/><rect x="3.6" y="5.2" width="2.2" height="5.8" rx=".6"/><rect x="7.2" y="3.2" width="2.2" height="7.8" rx=".6"/><rect x="10.8" y=".8" width="2.2" height="10.2" rx=".6"/></svg>
+            <svg width="14" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16.5a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg width="20" height="11" viewBox="0 0 24 12" fill="none"><rect x=".6" y=".6" width="20" height="10.8" rx="2.4" stroke="currentColor" stroke-opacity=".5"/><rect x="3" y="3" width="13" height="6" rx="1.2" fill="currentColor"/><path d="M22.5 4.2v3.6" stroke="currentColor" stroke-opacity=".5" stroke-linecap="round" stroke-width="1.6"/></svg>
+          </span>
+        </div>
+
+        <div class="app">
+          <canvas class="wave wave-top" data-wave="ai" width="360" height="180" aria-hidden="true"></canvas>
+          <canvas class="wave wave-bottom" data-wave="human" width="360" height="180" aria-hidden="true"></canvas>
+
+          <header class="callhead">
+            <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true"><use href="#mark-twotone"/></svg>
+            <div class="who">
+              <p class="name">Claude</p>
+              <p class="presence">
+                <span class="presence-dot" data-dot></span>
+                <span data-presence>AI speaking</span>
+              </p>
+            </div>
+            <p class="duration" data-duration aria-hidden="true">1:24</p>
+          </header>
+
+          <main class="live" data-live tabindex="-1">
+            <p class="prev" data-prev aria-hidden="true"></p>
+            <div class="now" data-now aria-live="polite" aria-atomic="true">
+              <p class="speaker" data-speaker>Claude</p>
+              <p class="caption" data-caption>Friday delivery costs €180 more. Monday is standard. Which should I confirm?</p>
+            </div>
+            <div class="hidden-state" data-hidden-state>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="m2 2 20 20"/></svg>
+              <p>Transcript hidden</p>
+              <span>The call is still live.</span>
+              <button class="show-transcript" type="button" data-show-transcript>Show transcript</button>
+            </div>
+          </main>
+
+          <div class="replybar">
+            <form class="stage-composer" data-stage-composer hidden>
+              <div class="stage-field">
+                <span class="stage-ghost" data-stage-ghost aria-hidden="true">Message Claude</span>
+                <textarea class="stage-input" data-stage-input rows="1" maxlength="400" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" spellcheck="true" aria-label="Message Claude"></textarea>
+              </div>
+            </form>
+          </div>
+
+          <div class="ended" data-ended hidden>
+            <div class="ended-copy" role="status">
+              <p class="ended-title">Call ended</p>
+              <p class="ended-duration">Duration <span data-ended-duration>1:24</span></p>
+              <p class="ended-decision">Decision · Monday delivery</p>
+              <ul class="ended-steps" data-ended-steps>
+                <li data-ended-step="sent"><span class="ended-tick" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.3 2.3 2.3 4.7-5"/></svg></span>Decision sent</li>
+                <li data-ended-step="resumed"><span class="ended-tick" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.3 2.3 2.3 4.7-5"/></svg></span>Agent resumed</li>
+              </ul>
+            </div>
+            <button class="replay" type="button" data-replay>Replay</button>
+          </div>
+
+          <div class="controls" data-controls>
+            <button class="control" type="button" data-mute data-muted="false" aria-label="Mute AI voice">
+              <span class="disc">
+                <svg class="i-unmuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>
+                <svg class="i-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>
+              </span>
+              <span data-mute-label>Mute</span>
+            </button>
+
+            <button class="control" type="button" data-audio aria-haspopup="dialog" aria-label="Audio output: Speaker">
+              <span class="disc">
+                <span class="audio-glyph" data-audio-glyph data-glyph-route="speaker">
+                  <svg class="g-earpiece" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a12 12 0 0 0 5.5 5.5L15 14l5 2v3a2 2 0 0 1-2 2A18 18 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>
+                  <svg class="g-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M11 18h2"/><path d="M5 8.5a7 7 0 0 0 0 7"/><path d="M19 8.5a7 7 0 0 1 0 7"/></svg>
+                  <svg class="g-bluetooth" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+                </span>
+              </span>
+              <span>Audio</span>
+            </button>
+
+            <button class="control" type="button" data-more aria-haspopup="dialog" aria-expanded="false" aria-label="More call options">
+              <span class="disc">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+              </span>
+              <span>More</span>
+            </button>
+
+            <button class="control control-end" type="button" data-end aria-label="End call">
+              <span class="disc">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+              </span>
+              <span>End</span>
+            </button>
+          </div>
+
+        </div><!-- /.app -->
+
+        <div class="gesture" aria-hidden="true"></div>
+
+        <div class="sheet" data-sheet="more" role="dialog" aria-modal="true" aria-labelledby="options-title" hidden>
+          <div class="sheet-scrim" data-close-sheet></div>
+          <div class="sheet-panel">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <h3 id="options-title">Call options</h3>
+            <ul class="sheet-list">
+              <li>
+                <button class="sheet-row" type="button" data-open-composer>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                  <span>Type a message</span>
+                  <svg class="row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+              </li>
+              <li>
+                <button class="sheet-row" type="button" data-open-audio aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>
+                  <span>Audio output</span>
+                  <span class="row-value" data-route-value>Speaker</span>
+                  <svg class="row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+              </li>
+              <li>
+                <button class="sheet-row" type="button" data-repeat>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+                  <span>Repeat last line</span>
+                </button>
+              </li>
+              <li>
+                <button class="sheet-row" type="button" role="switch" aria-checked="true" data-transcript-toggle>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <span>Transcript</span>
+                  <span class="switch" aria-hidden="true"></span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="sheet" data-sheet="audio" role="dialog" aria-modal="true" aria-labelledby="audio-title" hidden>
+          <div class="sheet-scrim" data-close-sheet></div>
+          <div class="sheet-panel">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <h3 id="audio-title">Audio output</h3>
+            <div class="sheet-list" role="radiogroup" aria-label="Audio output">
+              <button class="sheet-row route-row" type="button" role="radio" aria-checked="false" data-route="earpiece">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a12 12 0 0 0 5.5 5.5L15 14l5 2v3a2 2 0 0 1-2 2A18 18 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>
+                <span class="route-copy">
+                  <span class="route-name">Phone earpiece</span>
+                  <span class="route-sub">Private</span>
+                </span>
+                <svg class="route-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg>
+              </button>
+              <button class="sheet-row route-row" type="button" role="radio" aria-checked="true" data-route="speaker">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>
+                <span class="route-copy">
+                  <span class="route-name">Speaker</span>
+                  <span class="route-sub">Hands-free</span>
+                </span>
+                <svg class="route-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg>
+              </button>
+              <button class="sheet-row route-row" type="button" role="radio" aria-checked="false" data-route="bluetooth">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="14" width="4.5" height="7" rx="2"/><rect x="17" y="14" width="4.5" height="7" rx="2"/></svg>
+                <span class="route-copy">
+                  <span class="route-name">Pixel Buds Pro</span>
+                  <span class="route-sub">Bluetooth · Connected</span>
+                </span>
+                <svg class="route-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="thread" data-thread role="dialog" aria-modal="true" aria-labelledby="thread-title" tabindex="-1" hidden>
+          <div class="thread-panel">
+            <div class="thread-handle" aria-hidden="true"></div>
+            <div class="thread-head">
+              <div class="thread-heading">
+                <p class="thread-title" id="thread-title">Conversation</p>
+                <p class="thread-sub" data-thread-sub>6 messages</p>
+              </div>
+              <button class="thread-close" type="button" data-close-thread aria-label="Close conversation">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+            <div class="thread-scroll" data-thread-scroll>
+              <ol class="thread-list" data-thread-list></ol>
+            </div>
+            <button class="jump-live" type="button" data-jump-live hidden>
+              <span>Jump to live</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+            </button>
+            <form class="thread-compose" data-composer>
+              <input class="thread-input" data-thread-input type="text" placeholder="Message Claude" aria-label="Message Claude" autocomplete="off" enterkeyhint="send" maxlength="400">
+              <button class="send" type="submit" data-send aria-label="Send message" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+
+      </div><!-- /.screen -->
+    </div><!-- /.screen-shell -->
+  </div><!-- /.frame -->
+</div><!-- /.stage -->
+
+<script>
+(function () {
+  'use strict';
+
+  var params = new URLSearchParams(location.search);
+  var EMBED = params.get('embed') === '1';
+  var STILL = params.get('still') === '1';
+  var STATE = params.get('state') || 'call';
+  var CELL = 3;
+  var IDLE_ALPHA = 96;
+  var ACTIVE_ALPHA = 236;
+  var IDLE_AMBER = '#e8b04b';
+  var AI_DOT = '#9a8bf2';
+  var HUMAN_DOT = '#efe9df';
+  var MUTED_DOT = '#6e737d';
+
+  // 8×8 Bayer thresholds, row-major. The same matrix the 21st.dev
+  // DitheringShader uses in its "8x8" mode.
+  var BAYER = [
+    0, 32, 8, 40, 2, 34, 10, 42,
+    48, 16, 56, 24, 50, 18, 58, 26,
+    12, 44, 4, 36, 14, 46, 6, 38,
+    60, 28, 52, 20, 62, 30, 54, 22,
+    3, 35, 11, 43, 1, 33, 9, 41,
+    51, 19, 59, 27, 49, 17, 57, 25,
+    15, 47, 7, 39, 13, 45, 5, 37,
+    63, 31, 55, 23, 61, 29, 53, 21
+  ];
+  var BAYER_NORM = BAYER.map(function (v) { return v / 64; });
+
+  var screen = document.querySelector('.screen');
+  var app = document.querySelector('.app');
+  var live = document.querySelector('[data-live]');
+  var prevEl = document.querySelector('[data-prev]');
+  var nowEl = document.querySelector('[data-now]');
+  var speakerEl = document.querySelector('[data-speaker]');
+  var captionEl = document.querySelector('[data-caption]');
+  var dotEl = document.querySelector('[data-dot]');
+  var presenceEl = document.querySelector('[data-presence]');
+  var durationEl = document.querySelector('[data-duration]');
+  var muteBtn = document.querySelector('[data-mute]');
+  var muteLabel = document.querySelector('[data-mute-label]');
+  var endBtn = document.querySelector('[data-end]');
+  var moreBtn = document.querySelector('[data-more]');
+  var controls = document.querySelector('[data-controls]');
+  var endedEl = document.querySelector('[data-ended]');
+  var endedDurationEl = document.querySelector('[data-ended-duration]');
+  var endedTitleEl = document.querySelector('.ended-title');
+  var endedStepEls = Array.prototype.slice.call(document.querySelectorAll('[data-ended-step]'));
+  var replayBtn = document.querySelector('[data-replay]');
+  var moreSheet = document.querySelector('[data-sheet="more"]');
+  var audioSheet = document.querySelector('[data-sheet="audio"]');
+  var audioBtn = document.querySelector('[data-audio]');
+  var audioGlyph = document.querySelector('[data-audio-glyph]');
+  var routeRows = Array.prototype.slice.call(
+    document.querySelectorAll('[data-route]')
+  );
+  var routeValueEl = document.querySelector('[data-route-value]');
+  var transcriptToggle = document.querySelector('[data-transcript-toggle]');
+  var showTranscriptBtn = document.querySelector('[data-show-transcript]');
+  var stageComposer = document.querySelector('[data-stage-composer]');
+  var stageInput = document.querySelector('[data-stage-input]');
+  var stageGhost = document.querySelector('[data-stage-ghost]');
+  var stageField = document.querySelector('.stage-field');
+  var threadEl = document.querySelector('[data-thread]');
+  var threadScroll = document.querySelector('[data-thread-scroll]');
+  var threadList = document.querySelector('[data-thread-list]');
+  var threadSub = document.querySelector('[data-thread-sub]');
+  var threadCloseBtn = document.querySelector('[data-close-thread]');
+  var threadInput = document.querySelector('[data-thread-input]');
+  var composerForm = document.querySelector('[data-composer]');
+  var sendBtn = document.querySelector('[data-send]');
+  var jumpBtn = document.querySelector('[data-jump-live]');
+  var reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var state = {
+    turn: 0,
+    speaker: null,
+    muted: false,
+    ended: false,
+    hidden: false,
+    route: 'speaker',
+    seconds: 84,
+    lastText: '',
+    running: false,
+    reduced: reduceQuery.matches
+  };
+
+  var timers = [];
+  var raf = 0;
+  var lastFrame = 0;
+  var clock = 0;
+  var threadOpen = false;
+  var threadTimer = 0;
+  var threadFocusTimer = 0;
+  var threadOpener = null;
+  var composerOpen = false;
+  var composerTimer = 0;
+  var ghostTimer = 0;
+  var ghostFadeTimer = 0;
+  var ghostIndex = 0;
+  var vanishRaf = 0;
+  var vanishCanvas = null;
+  var vanishRunning = false;
+
+  function clamp01(value) {
+    return value < 0 ? 0 : value > 1 ? 1 : value;
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    var t = clamp01((x - edge0) / (edge1 - edge0));
+    return t * t * (3 - 2 * t);
+  }
+
+  function formatDuration(total) {
+    var minutes = Math.floor(total / 60);
+    var seconds = total % 60;
+    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+  }
+
+  /* Timers remember their due time, so pause keeps the remaining delay and
+     resume continues from the same point. Finished tasks leave the list. */
+  function later(fn, ms) {
+    var task = { fn: fn, due: performance.now() + ms, remaining: ms, id: 0 };
+    task.run = function () {
+      var i = timers.indexOf(task);
+      if (i >= 0) timers.splice(i, 1);
+      task.id = 0;
+      fn();
+    };
+    task.id = window.setTimeout(task.run, ms);
+    timers.push(task);
+    return task.id;
+  }
+
+  function clearTimers() {
+    for (var i = 0; i < timers.length; i++) {
+      if (timers[i].id) window.clearTimeout(timers[i].id);
+    }
+    timers = [];
+  }
+
+  function pauseTimers() {
+    var now = performance.now();
+    for (var i = 0; i < timers.length; i++) {
+      var task = timers[i];
+      if (!task.id) continue;
+      window.clearTimeout(task.id);
+      task.id = 0;
+      task.remaining = Math.max(0, task.due - now);
+    }
+  }
+
+  function resumeTimers() {
+    var now = performance.now();
+    for (var i = 0; i < timers.length; i++) {
+      var task = timers[i];
+      if (task.id) continue;
+      task.due = now + task.remaining;
+      task.id = window.setTimeout(task.run, task.remaining);
+    }
+  }
+
+  // One edge-anchored dither field. The field is rendered at one pixel per
+  // 1.5px cell, then nearest-neighbour scaled to the artboard so the grain
+  // stays crisp without the large checker blocks of a 3px cell.
+  function VoiceField(canvas, side, rgb, seed) {
+    this.canvas = canvas;
+    this.side = side;
+    this.rgb = rgb;
+    this.seed = seed;
+    this.tmp = document.createElement('canvas');
+    this.env = 0;   // phrase level: how far the field has swelled
+    this.level = 0; // syllable level: how sharp the crests are
+    this.phase = side === 'ai' ? 0.6 : 2.4;
+    this.configure();
+  }
+
+  VoiceField.prototype.configure = function () {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.dpr = dpr;
+    this.canvas.width = Math.round(360 * dpr);
+    this.canvas.height = Math.round(180 * dpr);
+    this.ctx = this.canvas.getContext('2d');
+    this.ctx.imageSmoothingEnabled = false;
+    this.cols = Math.ceil(360 / CELL);
+    this.rows = Math.ceil(180 / CELL);
+    this.tmp.width = this.cols;
+    this.tmp.height = this.rows;
+    this.tmpCtx = this.tmp.getContext('2d');
+    this.image = this.tmpCtx.createImageData(this.cols, this.rows);
+  };
+
+  VoiceField.prototype.step = function (dt, target) {
+    // A turn lifts the body of the field to a tall speaking level; the sound
+    // level itself drives the crest, so syllables keep carving the edge.
+    var bodyTarget = target > 0.02 ? clamp01(0.55 + 0.45 * target) : 0;
+    var bodyTau = bodyTarget > this.env ? 0.16 : 0.34;
+    this.env += (bodyTarget - this.env) * (1 - Math.exp(-dt / bodyTau));
+    var crestTau = target > this.level ? 0.05 : 0.12;
+    this.level += (target - this.level) * (1 - Math.exp(-dt / crestTau));
+    if (target === 0) {
+      if (this.env < 0.001) this.env = 0;
+      if (this.level < 0.001) this.level = 0;
+    }
+    this.phase += dt * (0.30 + 0.55 * this.env + 0.85 * this.level);
+    this.render(this.env, this.level);
+  };
+
+  VoiceField.prototype.render = function (env, level) {
+    if (level === undefined) level = env;
+    var cols = this.cols;
+    var rows = this.rows;
+    var data = this.image.data;
+    var isAi = this.side === 'ai';
+    // Idle is a low, almost flat strip. A speaking field swells to more than
+    // twice that height and its crest rises and falls with the voice.
+    var idleBase = rows * (isAi ? 0.34 : 0.66);
+    var loudBase = rows * (isAi ? 0.80 : 0.20);
+    var base = idleBase + (loudBase - idleBase) * env;
+    var amp = 0.9 + 9.2 * level;
+    var alpha = Math.round(IDLE_ALPHA + (ACTIVE_ALPHA - IDLE_ALPHA) * env);
+    var dir = isAi ? 1 : -1;
+    var r = this.rgb[0];
+    var g = this.rgb[1];
+    var b = this.rgb[2];
+    var seed = this.seed;
+    var phase = this.phase;
+
+    /* Clear with a native fill; only lit pixels are written below. */
+    data.fill(0);
+
+    for (var cx = 0; cx < cols; cx++) {
+      var u = cols > 1 ? cx / (cols - 1) : 0;
+      var wave =
+        Math.sin(u * 12.6 + phase * 1.15 + seed) * 0.54 +
+        Math.sin(u * 20.9 - phase * 0.80 + seed * 2.1) * 0.26 +
+        Math.sin(u * 33.4 + phase * 0.55 + seed * 0.7) * 0.12 +
+        Math.sin(u * 47.0 - phase * 1.9 + seed * 2.6) * 0.08 * level;
+      var boundary = base + dir * wave * amp;
+      boundary = isAi ? Math.min(rows - 1, Math.max(1, boundary)) :
+        Math.max(1, Math.min(rows - 1, boundary));
+      var span = isAi ? boundary : rows - boundary;
+      /* Pixels outside the field are empty; only walk the rows that can be on. */
+      var from = isAi ? 0 : Math.ceil(boundary);
+      var to = isAi ? Math.ceil(boundary) : rows;
+
+      for (var cy = from; cy < to; cy++) {
+        var d = isAi ? (boundary - cy) / span : (cy - boundary) / span;
+        if (d <= 0) continue;
+        var cov = 0.06 + 0.88 * smoothstep(0, 0.62, d);
+        if (cov > BAYER_NORM[((cy & 7) << 3) | (cx & 7)]) {
+          var index = (cy * cols + cx) << 2;
+          data[index] = r;
+          data[index + 1] = g;
+          data[index + 2] = b;
+          data[index + 3] = alpha;
+        }
+      }
+    }
+
+    this.tmpCtx.putImageData(this.image, 0, 0);
+    var ctx = this.ctx;
+    var dpr = this.dpr;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.tmp, 0, 0, cols, rows, 0, 0, cols * CELL * dpr, rows * CELL * dpr);
+  };
+
+  var AGENT = 'Claude';
+  var DECISION = 'Decision · Monday delivery';
+  var SCENARIO = null;
+
+  var TURNS = [
+    { speaker: 'ai', text: 'Friday delivery costs €180 more. Monday is standard. Which should I confirm?' },
+    { speaker: 'human', text: 'Take Monday. We can wait.' },
+    { speaker: 'ai', text: 'Monday it is. I’ll confirm the order and update the schedule.' }
+  ];
+
+  // What happened before this screen opened. Seeded so the conversation
+  // panel has real history to scroll on the first tap.
+  var THREAD_SEED = [
+    { speaker: 'ai', text: 'Canary is holding at 10%. Error rate is flat.', at: 0 },
+    { speaker: 'human', text: 'Good. Watch p95 for a minute.', at: 11 },
+    { speaker: 'ai', text: 'p95 is 240 ms, down from 310.', at: 19 },
+    { speaker: 'human', text: 'Then take it to 50%.', at: 33 },
+    { speaker: 'ai', text: 'Promoting to 50% now.', at: 41 },
+    { speaker: 'human', text: 'Ping me if anything spikes.', at: 56 }
+  ];
+  var thread = THREAD_SEED.slice();
+
+  var aiField = new VoiceField(
+    document.querySelector('[data-wave="ai"]'), 'ai', [121, 103, 222], 0.8
+  );
+  var humanField = new VoiceField(
+    document.querySelector('[data-wave="human"]'), 'human', [239, 233, 223], 2.9
+  );
+
+  // A speech-like envelope: slow phrase gates, a 4 Hz syllable pulse and a
+  // little jitter. It only ever drives the field of the person talking.
+  function speechLevel(t, seed) {
+    var gate = smoothstep(-0.45, 0.2, Math.sin(t * 0.67 + seed * 1.7));
+    var syllable = 0.5 + 0.5 * Math.sin(
+      t * Math.PI * 8.2 + Math.sin(t * 1.15 + seed) * 1.6
+    );
+    var phrase = 0.62 + 0.38 * Math.sin(t * 0.33 + seed * 2.2);
+    return clamp01(0.16 + 0.84 * gate * phrase * (0.3 + 0.7 * syllable));
+  }
+
+  function paintPresence() {
+    if (state.ended) {
+      dotEl.style.backgroundColor = MUTED_DOT;
+      presenceEl.textContent = 'Call ended';
+    } else if (state.speaker === 'ai') {
+      dotEl.style.backgroundColor = state.muted ? IDLE_AMBER : AI_DOT;
+      presenceEl.textContent = state.muted ? 'AI muted' : 'AI speaking';
+    } else if (state.speaker === 'human') {
+      dotEl.style.backgroundColor = HUMAN_DOT;
+      presenceEl.textContent = 'Listening to you';
+    } else {
+      dotEl.style.backgroundColor = MUTED_DOT;
+      presenceEl.textContent = 'Connected';
+    }
+    if (threadOpen) renderThread();
+  }
+
+  function paintTurn(index, animate) {
+    var turn = TURNS[index];
+    state.turn = index;
+    prevEl.textContent = state.lastText;
+    prevEl.style.visibility = '';
+    prevEl.style.opacity = state.lastText ? '0.45' : '0';
+    speakerEl.textContent = turn.speaker === 'ai' ? AGENT : 'You';
+    captionEl.textContent = turn.text;
+    live.setAttribute('data-speaker', turn.speaker);
+    state.lastText = turn.text;
+    recordTurn(turn);
+    if (animate && !state.reduced) {
+      nowEl.classList.remove('swap');
+      void nowEl.offsetWidth;
+      nowEl.classList.add('swap');
+    }
+  }
+
+  function turnDuration(turn) {
+    // Scripted calls run at a fixed, quicker pace so the whole call lands
+    // inside a 20 second window.
+    if (SCENARIO && window.AGENTCALL_TURN_MS) return window.AGENTCALL_TURN_MS(turn.text);
+    var words = turn.text.trim().split(/\s+/).length;
+    var wordsPerSecond = turn.speaker === 'ai' ? 2.55 : 3.05;
+    return Math.min(5800, Math.max(2400, (words / wordsPerSecond) * 1000 + 950));
+  }
+
+  // The conversation is the call's memory: every turn lands here once, and
+  // the panel only ever reads from it.
+  function clockLabel(at) {
+    var total = 9 * 3600 + 40 * 60 + Math.round(at);
+    var hours = Math.floor(total / 3600) % 24;
+    var minutes = Math.floor(total / 60) % 60;
+    var h12 = hours % 12 || 12;
+    return h12 + ':' + (minutes < 10 ? '0' : '') + minutes;
+  }
+
+  function recordTurn(turn) {
+    var last = thread[thread.length - 1];
+    if (last && last.speaker === turn.speaker && last.text === turn.text) return;
+    thread.push({ speaker: turn.speaker, text: turn.text, at: state.seconds });
+    if (thread.length > 80) thread.shift();
+    if (threadOpen) renderThread();
+  }
+
+  function isPinned() {
+    return threadScroll.scrollHeight -
+      threadScroll.scrollTop -
+      threadScroll.clientHeight < 28;
+  }
+
+  function updateJump() {
+    jumpBtn.hidden = !threadOpen || isPinned();
+  }
+
+  function renderThread(forceScroll) {
+    var stick = typeof forceScroll === 'boolean' ? forceScroll : isPinned();
+    var anchor = threadScroll.scrollTop;
+    threadList.textContent = '';
+
+    for (var i = 0; i < thread.length; i++) {
+      var message = thread[i];
+      var isLive = !state.ended && state.speaker === message.speaker &&
+        i === thread.length - 1;
+
+      var item = document.createElement('li');
+      item.className = 'msg';
+      item.setAttribute('data-speaker', message.speaker);
+      item.setAttribute('data-live', String(isLive));
+
+      var meta = document.createElement('p');
+      meta.className = 'msg-meta';
+      if (isLive) {
+        var dot = document.createElement('span');
+        dot.className = 'msg-dot';
+        meta.appendChild(dot);
+      }
+      var who = document.createElement('span');
+      who.className = 'msg-who';
+      who.textContent = message.speaker === 'ai' ? AGENT : 'You';
+      var time = document.createElement('span');
+      time.className = 'msg-time';
+      time.textContent = clockLabel(message.at);
+      meta.appendChild(who);
+      meta.appendChild(time);
+
+      var text = document.createElement('p');
+      text.className = 'msg-text';
+      text.textContent = message.text;
+
+      item.appendChild(meta);
+      item.appendChild(text);
+      threadList.appendChild(item);
+    }
+
+    threadSub.textContent = thread.length +
+      (thread.length === 1 ? ' message' : ' messages');
+
+    if (stick) threadScroll.scrollTop = threadScroll.scrollHeight;
+    else threadScroll.scrollTop = anchor;
+    updateJump();
+  }
+
+  function openThread(options) {
+    options = options || {};
+    if (state.ended || threadOpen) return;
+    if (composerOpen) closeComposer(true);
+    threadOpen = true;
+    threadOpener = options.opener || document.activeElement;
+    threadEl.hidden = false;
+    app.inert = true;
+    renderThread(true);
+
+    window.requestAnimationFrame(function () {
+      if (threadOpen) threadEl.classList.add('open');
+    });
+
+    window.clearTimeout(threadFocusTimer);
+    threadFocusTimer = window.setTimeout(function () {
+      if (!threadOpen) return;
+      if (options.compose) threadInput.focus({ preventScroll: true });
+      else threadEl.focus({ preventScroll: true });
+    }, 90);
+  }
+
+  function closeThread(instant) {
+    if (!threadOpen) return;
+    threadOpen = false;
+    window.clearTimeout(threadTimer);
+    window.clearTimeout(threadFocusTimer);
+    threadEl.classList.remove('open');
+
+    var finish = function () {
+      threadEl.hidden = true;
+      syncInert();
+      var opener = threadOpener;
+      threadOpener = null;
+      if (opener && opener.focus) opener.focus({ preventScroll: true });
+    };
+
+    if (instant || state.reduced) finish();
+    else threadTimer = window.setTimeout(finish, 280);
+  }
+
+  function sendMessage(raw) {
+    if (state.ended) return;
+    var text = raw.trim().slice(0, 400);
+    if (!text) return;
+
+    clearTimers();
+    var previous = captionEl.textContent;
+    thread.push({ speaker: 'human', text: text, at: state.seconds });
+    state.lastText = text;
+    prevEl.textContent = previous;
+    prevEl.style.visibility = '';
+    prevEl.style.opacity = previous ? '0.45' : '0';
+    speakerEl.textContent = 'You';
+    captionEl.textContent = text;
+    live.setAttribute('data-speaker', 'human');
+    state.speaker = 'human';
+    paintPresence();
+    if (threadOpen) renderThread(true);
+
+    if (state.reduced) {
+      freezeStill();
+      return;
+    }
+
+    later(function () {
+      state.speaker = null;
+      paintPresence();
+      later(function () {
+        if (state.ended) return;
+        startTurn(nextAiTurn(state.turn), false);
+      }, 620);
+    }, 1700);
+  }
+
+  function nextAiTurn(from) {
+    for (var i = 1; i <= TURNS.length; i++) {
+      var index = (from + i) % TURNS.length;
+      if (TURNS[index].speaker === 'ai') return index;
+    }
+    return (from + 1) % TURNS.length;
+  }
+
+  function repeatLast() {
+    if (state.ended) return;
+    var lastAi = null;
+    for (var i = thread.length - 1; i >= 0; i--) {
+      if (thread[i].speaker === 'ai') {
+        lastAi = thread[i];
+        break;
+      }
+    }
+    if (!lastAi) return;
+
+    clearTimers();
+    var previous = captionEl.textContent;
+    prevEl.textContent = previous;
+    prevEl.style.visibility = '';
+    prevEl.style.opacity = previous ? '0.45' : '0';
+    state.lastText = lastAi.text;
+    speakerEl.textContent = AGENT;
+    captionEl.textContent = lastAi.text;
+    live.setAttribute('data-speaker', 'ai');
+    state.speaker = 'ai';
+    paintPresence();
+    if (threadOpen) renderThread(true);
+
+    if (state.reduced) {
+      freezeStill();
+      return;
+    }
+
+    later(function () {
+      state.speaker = null;
+      paintPresence();
+      later(function () {
+        if (!state.ended) startTurn(nextAiTurn(state.turn), false);
+      }, 620);
+    }, 2400);
+  }
+
+  function startTurn(index, first) {
+    clearTimers();
+    if (state.ended) return;
+    var turn = TURNS[index];
+    paintTurn(index, !first);
+    state.speaker = turn.speaker;
+    paintPresence();
+
+    later(function () {
+      state.speaker = null;
+      paintPresence();
+      // A scripted call ends on its last line; the demo loop restarts.
+      if (SCENARIO && index === TURNS.length - 1) {
+        later(function () { endCall(); }, 360);
+        return;
+      }
+      // A short beat between voices; a longer one before the loop restarts.
+      var gap = index === TURNS.length - 1 ? 2200 :
+        (SCENARIO ? window.AGENTCALL_GAP_MS : 520);
+      later(function () {
+        if (state.ended) return;
+        startTurn((index + 1) % TURNS.length, false);
+      }, gap);
+    }, turnDuration(turn));
+  }
+
+  function frame(now) {
+    if (state.reduced) return;
+    var dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016;
+    lastFrame = now;
+    clock += dt;
+
+    var aiTarget = 0;
+    var humanTarget = 0;
+    if (!state.ended) {
+      if (state.speaker === 'ai' && !state.muted) {
+        aiTarget = speechLevel(clock, 0.8);
+      }
+      if (state.speaker === 'human') {
+        humanTarget = speechLevel(clock, 2.9);
+      }
+    }
+
+    aiField.step(dt, aiTarget);
+    humanField.step(dt, humanTarget);
+    raf = window.requestAnimationFrame(frame);
+  }
+
+  var durationTimer = 0;
+
+  function startDuration() {
+    if (STILL || state.reduced || durationTimer) return;
+    durationTimer = window.setInterval(function () {
+      if (state.ended || state.reduced) return;
+      state.seconds += 1;
+      durationEl.textContent = formatDuration(state.seconds);
+    }, 1000);
+  }
+
+  function stopDuration() {
+    if (!durationTimer) return;
+    window.clearInterval(durationTimer);
+    durationTimer = 0;
+  }
+
+  startDuration();
+  function setMuted(muted) {
+    state.muted = muted;
+    muteBtn.setAttribute('data-muted', String(muted));
+    muteLabel.textContent = muted ? 'Unmute' : 'Mute';
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute AI voice' : 'Mute AI voice');
+    paintPresence();
+  }
+
+  function setTranscriptShown(shown) {
+    state.hidden = !shown;
+    live.classList.toggle('is-hidden', !shown);
+    transcriptToggle.setAttribute('aria-checked', String(shown));
+  }
+
+  var openSheetEl = null;
+  var sheetOpener = null;
+  var sheetTimer = 0;
+  var sheetFocusTimer = 0;
+
+  function syncInert() {
+    app.inert = !!openSheetEl || threadOpen;
+  }
+
+  function openSheet(el, focusEl) {
+    window.clearTimeout(sheetTimer);
+    window.clearTimeout(sheetFocusTimer);
+    if (!openSheetEl) sheetOpener = document.activeElement;
+    openSheetEl = el;
+    el.hidden = false;
+    if (el === moreSheet) moreBtn.setAttribute('aria-expanded', 'true');
+    syncInert();
+    window.requestAnimationFrame(function () {
+      if (openSheetEl === el) el.classList.add('open');
+    });
+    sheetFocusTimer = window.setTimeout(function () {
+      if (openSheetEl !== el) return;
+      var target = focusEl || el.querySelector('.sheet-row');
+      if (target) target.focus({ preventScroll: true });
+    }, 80);
+  }
+
+  function closeSheet(instant) {
+    var el = openSheetEl;
+    if (!el) return;
+    openSheetEl = null;
+    window.clearTimeout(sheetTimer);
+    window.clearTimeout(sheetFocusTimer);
+    el.classList.remove('open');
+
+    var finish = function () {
+      el.hidden = true;
+      if (el === moreSheet) moreBtn.setAttribute('aria-expanded', 'false');
+      syncInert();
+      if (!openSheetEl && !threadOpen && sheetOpener) {
+        var opener = sheetOpener;
+        sheetOpener = null;
+        if (opener.focus) opener.focus({ preventScroll: true });
+      }
+    };
+
+    if (instant || state.reduced) finish();
+    else sheetTimer = window.setTimeout(finish, 260);
+  }
+
+  /* Stage composer ------------------------------------------------------
+     A message field that only exists when asked for. It grows with the
+     draft to four lines, then scrolls inside itself like a chat composer.
+     Four lines, not five: the live turn keeps a readable gap above it even
+     when the draft is at its tallest. */
+  var GHOST_LINES = [
+    'Message Claude',
+    'Ask about the canary',
+    'Tell it to hold',
+    'Type a reply'
+  ];
+  // The input scrolls four 22px lines; the field adds 11px above and below,
+  // so a long draft clips on a line boundary instead of mid-glyph.
+  var COMPOSER_MAX = 88;
+
+  function sizeComposer() {
+    stageInput.style.height = 'auto';
+    var next = Math.max(22, Math.min(stageInput.scrollHeight, COMPOSER_MAX));
+    stageInput.style.height = next + 'px';
+    stageInput.style.overflowY =
+      stageInput.scrollHeight > COMPOSER_MAX ? 'auto' : 'hidden';
+  }
+
+  function syncGhost() {
+    var empty = stageInput.value.length === 0 && !vanishRunning;
+    stageGhost.style.opacity = empty && composerOpen ? '1' : '0';
+  }
+
+  function rotateGhost() {
+    if (state.reduced) {
+      stopGhost();
+      return;
+    }
+    if (!composerOpen || vanishRunning || stageInput.value.length > 0 ||
+      document.hidden) return;
+    stageGhost.style.opacity = '0';
+    window.clearTimeout(ghostFadeTimer);
+    ghostFadeTimer = window.setTimeout(function () {
+      if (!composerOpen || vanishRunning) return;
+      ghostIndex = (ghostIndex + 1) % GHOST_LINES.length;
+      stageGhost.textContent = GHOST_LINES[ghostIndex];
+      if (stageInput.value.length === 0) stageGhost.style.opacity = '1';
+    }, 200);
+  }
+
+  function startGhost() {
+    window.clearInterval(ghostTimer);
+    ghostTimer = 0;
+    if (state.reduced) return;
+    ghostTimer = window.setInterval(rotateGhost, 4200);
+  }
+
+  function stopGhost() {
+    window.clearInterval(ghostTimer);
+    ghostTimer = 0;
+    window.clearTimeout(ghostFadeTimer);
+  }
+
+  /* Send vanish ---------------------------------------------------------
+     The 21st.dev input dissolves its value on submit. The stage field keeps
+     that idea but works on a multiline, scrolled draft: the visible text is
+     lifted onto a canvas, sampled into 1px grains, and swept from the right.
+     The message is already in the thread before the first frame. */
+
+  // A textarea exposes no line boxes, so lay the value out in a hidden mirror
+  // with the same font and width and ask the browser where it wrapped. The
+  // greedy canvas wrap drifted by a character on long tokens, which shifted
+  // every line of a scrolled draft.
+  function measureVanishLines(text, cs, width, lineHeight) {
+    var mirror = document.createElement('div');
+    mirror.setAttribute('aria-hidden', 'true');
+    var s = mirror.style;
+    s.position = 'absolute';
+    s.top = '0';
+    s.left = '-9999px';
+    s.width = width + 'px';
+    s.visibility = 'hidden';
+    s.pointerEvents = 'none';
+    s.margin = '0';
+    s.padding = '0';
+    s.border = '0';
+    s.boxSizing = 'content-box';
+    s.fontFamily = cs.fontFamily;
+    s.fontSize = cs.fontSize;
+    s.fontWeight = cs.fontWeight;
+    s.fontStyle = cs.fontStyle;
+    s.fontVariant = cs.fontVariant;
+    s.letterSpacing = cs.letterSpacing;
+    s.wordSpacing = cs.wordSpacing;
+    s.direction = cs.direction;
+    s.textTransform = cs.textTransform;
+    s.textAlign = cs.textAlign;
+    s.lineHeight = lineHeight + 'px';
+    s.whiteSpace = 'pre-wrap';
+    s.overflowWrap = 'break-word';
+    s.wordBreak = 'normal';
+    mirror.textContent = text;
+    document.body.appendChild(mirror);
+
+    var node = mirror.firstChild;
+    var range = document.createRange();
+    var lines = [];
+    var current = '';
+    var lastTop = null;
+    for (var i = 0; i < text.length;) {
+      if (text.charAt(i) === '\n') {
+        lines.push(current);
+        current = '';
+        lastTop = null;
+        i += 1;
+        continue;
+      }
+      var pair = text.charCodeAt(i) >= 0xD800 && text.charCodeAt(i) <= 0xDBFF;
+      var step = pair ? 2 : 1;
+      range.setStart(node, i);
+      range.setEnd(node, Math.min(node.length, i + step));
+      var rect = range.getBoundingClientRect();
+      if (lastTop !== null && Math.abs(rect.top - lastTop) > 0.5) {
+        lines.push(current);
+        current = '';
+      }
+      current += text.slice(i, i + step);
+      lastTop = rect.top;
+      i += step;
+    }
+    lines.push(current);
+    mirror.remove();
+    return lines;
+  }
+
+  function removeVanishCanvas() {
+    if (vanishCanvas) {
+      vanishCanvas.remove();
+      vanishCanvas = null;
+    }
+    stageField.classList.remove('is-vanishing');
+    stageField.classList.remove('is-settling');
+  }
+
+  function cancelVanish() {
+    if (!vanishRunning && !vanishCanvas) {
+      stageField.classList.remove('is-settling');
+      return;
+    }
+    vanishRunning = false;
+    if (vanishRaf) {
+      window.cancelAnimationFrame(vanishRaf);
+      vanishRaf = 0;
+    }
+    removeVanishCanvas();
+    if (composerOpen) {
+      sizeComposer();
+      syncGhost();
+    }
+  }
+
+  function finishVanish() {
+    vanishRunning = false;
+    vanishRaf = 0;
+    removeVanishCanvas();
+    if (composerOpen) {
+      // The field is empty by now, so one line is the known target. Setting
+      // it directly (instead of measuring via height:auto) keeps the height
+      // transition, and with it the settle, alive.
+      stageField.classList.add('is-settling');
+      stageInput.style.height = '22px';
+      stageInput.style.overflowY = 'hidden';
+      syncGhost();
+      window.setTimeout(function () {
+        stageField.classList.remove('is-settling');
+      }, 240);
+    }
+  }
+
+  function startVanish(text) {
+    if (state.reduced) return false;
+    var cs = window.getComputedStyle(stageInput);
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var width = stageField.clientWidth;
+    var height = stageField.clientHeight;
+    var scrollTop = stageInput.scrollTop;
+    var contentLeft = stageInput.offsetLeft + 14;
+    var contentTop = stageInput.offsetTop;
+    var contentWidth = Math.max(1, stageInput.clientWidth - 28);
+    var contentHeight = Math.max(1, stageInput.clientHeight);
+    var lineHeight = parseFloat(cs.lineHeight) || 22;
+    var font = cs.fontStyle + ' ' + cs.fontVariant + ' ' + cs.fontWeight + ' ' +
+      cs.fontSize + ' ' + cs.fontFamily;
+
+    var canvas = document.createElement('canvas');
+    canvas.className = 'stage-vanish';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.scale(dpr, dpr);
+    ctx.font = font;
+    ctx.fillStyle = cs.color;
+    ctx.textBaseline = 'alphabetic';
+
+    var lines = measureVanishLines(text, cs, contentWidth, lineHeight);
+    var metrics = ctx.measureText('Mg');
+    var ascent = metrics.fontBoundingBoxAscent ||
+      metrics.actualBoundingBoxAscent || 15;
+    var descent = metrics.fontBoundingBoxDescent ||
+      metrics.actualBoundingBoxDescent || 4;
+    var baseline = contentTop - scrollTop +
+      (lineHeight - ascent - descent) / 2 + ascent;
+    // Only what the scrollport was showing may be lifted: without this clip a
+    // line scrolled above the viewport leaks into the field's top padding.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(contentLeft, contentTop, contentWidth, contentHeight);
+    ctx.clip();
+    for (var i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], contentLeft, baseline + i * lineHeight);
+    }
+    ctx.restore();
+
+    var pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    var step = Math.max(1, Math.round(dpr));
+    var particles = [];
+    var maxX = 0;
+    for (var y = 0; y < canvas.height; y += step) {
+      for (var x = 0; x < canvas.width; x += step) {
+        var index = (y * canvas.width + x) * 4;
+        if (pixels[index + 3] <= 10) continue;
+        var px = x / dpr;
+        var py = y / dpr;
+        particles.push({
+          x: px,
+          y: py,
+          r: 1,
+          color: 'rgba(' + pixels[index] + ',' + pixels[index + 1] + ',' +
+            pixels[index + 2] + ',' +
+            Math.round(pixels[index + 3] / 255 * 100) / 100 + ')'
+        });
+        if (px > maxX) maxX = px;
+      }
+    }
+    if (!particles.length) return false;
+
+    stageField.classList.remove('is-settling');
+    stageGhost.style.opacity = '0';
+    stageInput.value = '';
+    stageField.appendChild(canvas);
+    stageField.classList.add('is-vanishing');
+    vanishCanvas = canvas;
+    vanishRunning = true;
+    // Keep the keyboard where the send came from; typing cancels the sweep.
+    stageInput.focus({ preventScroll: true });
+
+    var pos = maxX;
+    var last = 0;
+    function frame(now) {
+      if (!vanishRunning) return;
+      var delta = last ? Math.min(48, now - last) : 16.67;
+      last = now;
+      var scale = delta / 16.67;
+      pos -= 8 * scale;
+
+      var next = [];
+      for (var i = 0; i < particles.length; i++) {
+        var particle = particles[i];
+        // A grain left of the front has not been touched yet: keep it in the
+        // source so it can dissolve when the sweep actually reaches it.
+        if (particle.x < pos) {
+          next.push(particle);
+          continue;
+        }
+        if (particle.r <= 0.06) continue;
+        particle.x += (Math.random() > 0.5 ? 1 : -1) * scale;
+        particle.y += (Math.random() > 0.5 ? 1 : -1) * scale;
+        particle.r -= (0.045 + Math.random() * 0.045) * scale;
+        if (particle.r <= 0.06) continue;
+        next.push(particle);
+      }
+      particles = next;
+
+      ctx.clearRect(pos, 0, width - pos, height);
+      for (var j = 0; j < particles.length; j++) {
+        var item = particles[j];
+        if (item.x <= pos) continue;
+        ctx.fillStyle = item.color;
+        ctx.fillRect(item.x, item.y, item.r, item.r);
+      }
+
+      // The untouched text is already painted on the canvas; each frame only
+      // erases the strip the front has reached, so the field dissolves from
+      // right to left. The sweep reaching the left edge ends it for good.
+      if (pos > 0) {
+        vanishRaf = window.requestAnimationFrame(frame);
+      } else {
+        finishVanish();
+      }
+    }
+
+    vanishRaf = window.requestAnimationFrame(frame);
+    return true;
+  }
+
+  function openComposer() {
+    if (state.ended) return;
+    cancelVanish();
+    composerOpen = true;
+    window.clearTimeout(composerTimer);
+    stageComposer.hidden = false;
+    app.classList.add('is-composing');
+    sizeComposer();
+    syncGhost();
+    window.requestAnimationFrame(function () {
+      if (composerOpen) stageComposer.classList.add('open');
+    });
+    // Focus inside the tap: that is what lets the mobile keyboard open.
+    stageInput.focus({ preventScroll: true });
+    startGhost();
+  }
+
+  function closeComposer(instant) {
+    if (!composerOpen) return;
+    composerOpen = false;
+    stopGhost();
+    cancelVanish();
+    stageInput.blur();
+    stageComposer.classList.remove('open');
+    app.classList.remove('is-composing');
+
+    var finish = function () {
+      stageComposer.hidden = true;
+      stageInput.style.height = '';
+      stageInput.style.overflowY = '';
+    };
+
+    window.clearTimeout(composerTimer);
+    if (instant || state.reduced) finish();
+    else composerTimer = window.setTimeout(finish, 220);
+  }
+
+  function submitComposer() {
+    if (state.ended) return;
+    var text = stageInput.value;
+    if (!text.trim()) return;
+    sendMessage(text);
+    // The thread has the message; the field now performs its exit. If the
+    // canvas cannot be built (or motion is reduced), clear it outright.
+    if (!startVanish(text)) {
+      stageInput.value = '';
+      sizeComposer();
+      syncGhost();
+      stageInput.focus({ preventScroll: true });
+    }
+  }
+
+  // The sheet hand-off is a mode change, not a dismissal: the sheet goes away
+  // at once and the field takes its place, so the tap does not leave the
+  // composer hidden behind a fading panel. Clearing inert before focusing
+  // keeps the tap-to-keyboard gesture intact.
+  function dismissSheetForComposer() {
+    var el = openSheetEl;
+    if (el) {
+      openSheetEl = null;
+      sheetOpener = null;
+      window.clearTimeout(sheetTimer);
+      window.clearTimeout(sheetFocusTimer);
+      el.classList.remove('open');
+      el.hidden = true;
+      if (el === moreSheet) moreBtn.setAttribute('aria-expanded', 'false');
+      syncInert();
+    }
+    openComposer();
+  }
+
+
+  function openAudioSheet() {
+    var selected = audioSheet.querySelector('[aria-checked="true"]');
+    if (openSheetEl === moreSheet) {
+      // One continuous panel, not two stacked dialogs.
+      window.clearTimeout(sheetTimer);
+      window.clearTimeout(sheetFocusTimer);
+      moreSheet.classList.remove('open');
+      moreSheet.hidden = true;
+      moreBtn.setAttribute('aria-expanded', 'false');
+      openSheetEl = null;
+      openSheet(audioSheet, selected);
+      sheetOpener = moreBtn;
+      return;
+    }
+    openSheet(audioSheet, selected);
+  }
+
+  var ROUTE_LABELS = {
+    earpiece: 'Phone earpiece',
+    speaker: 'Speaker',
+    bluetooth: 'Pixel Buds Pro'
+  };
+  var ROUTE_SHORT = {
+    earpiece: 'Earpiece',
+    speaker: 'Speaker',
+    bluetooth: 'Bluetooth'
+  };
+
+  function setRoute(route) {
+    if (!ROUTE_LABELS[route]) return;
+    state.route = route;
+    for (var i = 0; i < routeRows.length; i++) {
+      routeRows[i].setAttribute(
+        'aria-checked',
+        String(routeRows[i].getAttribute('data-route') === route)
+      );
+    }
+    audioGlyph.setAttribute('data-glyph-route', route);
+    audioBtn.setAttribute('aria-label', 'Audio output: ' + ROUTE_LABELS[route]);
+    routeValueEl.textContent = ROUTE_SHORT[route];
+  }
+
+  function handleRouteKeys(event) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    var current = routeRows.indexOf(document.activeElement);
+    if (current < 0) return;
+    event.preventDefault();
+    var step = event.key === 'ArrowDown' ? 1 : -1;
+    var next = (current + step + routeRows.length) % routeRows.length;
+    routeRows[next].focus();
+    setRoute(routeRows[next].getAttribute('data-route'));
+  }
+
+  function trapFocus(container, event) {
+    if (event.key !== 'Tab') return;
+    var focusable = Array.prototype.slice.call(
+      container.querySelectorAll('button:not([disabled]), input:not([disabled])')
+    ).filter(function (el) {
+      return el.offsetParent !== null;
+    });
+    if (!focusable.length) return;
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first ||
+      document.activeElement === container)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  muteBtn.addEventListener('click', function () {
+    setMuted(!state.muted);
+  });
+
+  moreBtn.addEventListener('click', function () {
+    openSheet(moreSheet);
+  });
+
+  audioBtn.addEventListener('click', openAudioSheet);
+
+  moreSheet.querySelector('[data-open-audio]').addEventListener('click', openAudioSheet);
+  moreSheet.querySelector('[data-repeat]').addEventListener('click', function () {
+    closeSheet(false);
+    repeatLast();
+  });
+  moreSheet.querySelector('[data-close-sheet]').addEventListener('click', function () {
+    closeSheet(false);
+  });
+  audioSheet.querySelector('[data-close-sheet]').addEventListener('click', function () {
+    closeSheet(false);
+  });
+
+  audioSheet.addEventListener('keydown', function (event) {
+    handleRouteKeys(event);
+    trapFocus(audioSheet, event);
+  });
+  moreSheet.addEventListener('keydown', function (event) {
+    trapFocus(moreSheet, event);
+  });
+
+  for (var r = 0; r < routeRows.length; r++) {
+    routeRows[r].addEventListener('click', function (event) {
+      setRoute(event.currentTarget.getAttribute('data-route'));
+      window.setTimeout(function () {
+        if (openSheetEl === audioSheet) closeSheet(false);
+      }, 160);
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    if (threadOpen) {
+      event.preventDefault();
+      closeThread(false);
+    } else if (openSheetEl) {
+      event.preventDefault();
+      closeSheet(false);
+    }
+  });
+
+  moreSheet.querySelector('[data-open-composer]').addEventListener(
+    'click',
+    dismissSheetForComposer
+  );
+
+  stageComposer.addEventListener('submit', function (event) {
+    event.preventDefault();
+    submitComposer();
+  });
+
+  stageInput.addEventListener('input', function () {
+    cancelVanish();
+    sizeComposer();
+    syncGhost();
+  });
+
+  // Enter sends, Shift+Enter keeps the line. On a phone the IME action key
+  // arrives as Enter, so the native keyboard submits.
+  stageInput.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' || event.shiftKey ||
+      event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    submitComposer();
+  });
+
+  stageInput.addEventListener('blur', function () {
+    window.setTimeout(function () {
+      if (!composerOpen) return;
+      if (stageInput.value.length === 0 &&
+        document.activeElement !== stageInput) {
+        closeComposer(false);
+      }
+    }, 140);
+  });
+
+  // The captions are the thread's front door: tapping the message opens the
+  // full history without focusing the composer.
+  live.addEventListener('click', function (event) {
+    if (state.hidden || event.target.closest('button')) return;
+    openThread({ opener: live });
+  });
+
+  threadCloseBtn.addEventListener('click', function () {
+    closeThread(false);
+  });
+
+  threadEl.addEventListener('keydown', function (event) {
+    trapFocus(threadEl, event);
+  });
+
+  threadScroll.addEventListener('scroll', updateJump);
+
+  jumpBtn.addEventListener('click', function () {
+    threadScroll.scrollTo({
+      top: threadScroll.scrollHeight,
+      behavior: state.reduced ? 'auto' : 'smooth'
+    });
+  });
+
+  composerForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (sendBtn.disabled) return;
+    var value = threadInput.value;
+    threadInput.value = '';
+    sendBtn.disabled = true;
+    sendMessage(value);
+    threadInput.focus({ preventScroll: true });
+  });
+
+  threadInput.addEventListener('input', function () {
+    sendBtn.disabled = threadInput.value.trim().length === 0;
+  });
+
+  transcriptToggle.addEventListener('click', function () {
+    setTranscriptShown(transcriptToggle.getAttribute('aria-checked') !== 'true');
+  });
+
+  showTranscriptBtn.addEventListener('click', function () {
+    setTranscriptShown(true);
+  });
+
+  function freezeStill() {
+    clearTimers();
+    freezeFrame();
+  }
+
+  /* Stop the paint loop and draw one static field frame without touching the
+     turn timers (pause keeps them for resume). */
+  function freezeFrame() {
+    if (raf) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    aiField.phase = 0.9;
+    humanField.phase = 3.4;
+    var aiOn = !state.ended && state.speaker === 'ai' && !state.muted;
+    var humanOn = !state.ended && state.speaker === 'human';
+    aiField.env = aiOn ? 0.86 : 0.05;
+    humanField.env = humanOn ? 0.86 : 0.05;
+    aiField.level = aiField.env;
+    humanField.level = humanField.env;
+    aiField.render(aiField.env, aiField.level);
+    humanField.render(humanField.env, humanField.level);
+  }
+
+  function resumeMotion() {
+    /* freezeStill() also stops CSS animation and transitions; resuming has
+       to lift that class or the call looks frozen while its clock runs. */
+    if (STILL || state.reduced) return;
+    document.documentElement.classList.remove('is-still');
+    lastFrame = 0;
+    if (!raf) raf = window.requestAnimationFrame(frame);
+  }
+
+  muteBtn.addEventListener('click', function () {
+    setMuted(!state.muted);
+  });
+
+  function paintEndedSteps(instant) {
+    for (var i = 0; i < endedStepEls.length; i++) endedStepEls[i].classList.remove('is-in');
+    if (!endedStepEls.length) return;
+    var immediate = instant || EMBED || STILL || state.reduced ||
+      document.documentElement.classList.contains('is-still');
+    if (immediate) {
+      for (var j = 0; j < endedStepEls.length; j++) endedStepEls[j].classList.add('is-in');
+      return;
+    }
+    later(function () {
+      if (state.ended && endedStepEls[0]) endedStepEls[0].classList.add('is-in');
+    }, 180);
+    for (var k = 1; k < endedStepEls.length; k++) {
+      (function (el, delay) {
+        later(function () {
+          if (state.ended) el.classList.add('is-in');
+        }, delay);
+      })(endedStepEls[k], 520 + k * 320);
+    }
+  }
+
+  function endCall(forceInstant) {
+    if (state.ended) return;
+    state.ended = true;
+    state.speaker = null;
+    clearTimers();
+    if (composerOpen) closeComposer(true);
+    if (threadOpen) closeThread(true);
+    if (openSheetEl) closeSheet(true);
+    endedEl.hidden = false;
+    // Mutate the status region only after it is visible, so assistive tech
+    // announces the result rather than an update made inside a hidden tree.
+    endedTitleEl.textContent = 'Call ended';
+    endedDurationEl.textContent = formatDuration(state.seconds);
+    var decisionEl = document.querySelector('.ended-decision');
+    if (decisionEl) decisionEl.textContent = DECISION;
+    app.classList.add('is-ended');
+    controls.classList.add('is-ended');
+    paintPresence();
+    state.running = false;
+    freezeStill();
+    /* Schedule the status lines after freezeStill() cleared the timers. */
+    paintEndedSteps(forceInstant);
+    if (!EMBED && !STILL) replayBtn.focus({ preventScroll: true });
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ source: 'agentcall-ongoing', event: 'ended' }, '*');
+      } catch (err) {}
+    }
+  }
+
+  function replay() {
+    state.ended = false;
+    if (composerOpen) closeComposer(true);
+    state.seconds = 84;
+    state.lastText = '';
+    for (var e = 0; e < endedStepEls.length; e++) endedStepEls[e].classList.remove('is-in');
+    thread = THREAD_SEED.slice();
+    threadInput.value = '';
+    sendBtn.disabled = true;
+    stageInput.value = '';
+    stageGhost.textContent = GHOST_LINES[0];
+    ghostIndex = 0;
+    durationEl.textContent = formatDuration(state.seconds);
+    endedEl.hidden = true;
+    app.classList.remove('is-ended');
+    controls.classList.remove('is-ended');
+    paintPresence();
+    muteBtn.focus({ preventScroll: true });
+
+    state.running = true;
+    if (state.reduced) {
+      paintTurn(0, false);
+      state.speaker = 'ai';
+      paintPresence();
+      freezeStill();
+    } else {
+      startTurn(0, true);
+      resumeMotion();
+    }
+  }
+
+  function handleMotionChange() {
+    state.reduced = reduceQuery.matches;
+    if (state.reduced && vanishRunning) cancelVanish();
+    if (composerOpen) {
+      if (state.reduced) stopGhost();
+      else startGhost();
+    }
+    if (state.reduced) {
+      if (!state.ended) {
+        state.speaker = TURNS[state.turn].speaker;
+        paintPresence();
+      }
+      freezeStill();
+    } else if (!state.ended) {
+      state.lastText = state.turn > 0 ? TURNS[state.turn - 1].text : '';
+      startTurn(state.turn, true);
+      resumeMotion();
+    }
+  }
+
+  var resizeTimer = 0;
+  window.addEventListener('resize', function () {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(function () {
+      aiField.configure();
+      humanField.configure();
+      if (state.reduced) {
+        aiField.render(aiField.env, aiField.level);
+        humanField.render(humanField.env, humanField.level);
+      }
+    }, 180);
+  });
+
+  endBtn.addEventListener('click', endCall);
+  replayBtn.addEventListener('click', replay);
+
+  if (reduceQuery.addEventListener) {
+    reduceQuery.addEventListener('change', handleMotionChange);
+  } else if (reduceQuery.addListener) {
+    reduceQuery.addListener(handleMotionChange);
+  }
+
+  // Small integration hook for the display site and for visual QA. It is
+  // deliberately not wired to any visible chrome.
+  function resetOngoing() {
+    clearTimers();
+    state.running = false;
+    if (raf) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    if (openSheetEl) closeSheet(true);
+    if (threadOpen) closeThread(true);
+    if (composerOpen) closeComposer(true);
+    state.ended = false;
+    state.seconds = 84;
+    state.lastText = '';
+    for (var e = 0; e < endedStepEls.length; e++) endedStepEls[e].classList.remove('is-in');
+    thread = THREAD_SEED.slice();
+    threadInput.value = '';
+    sendBtn.disabled = true;
+    stageInput.value = '';
+    stageGhost.textContent = GHOST_LINES[0];
+    durationEl.textContent = formatDuration(state.seconds);
+    endedEl.hidden = true;
+    app.classList.remove('is-ended');
+    controls.classList.remove('is-ended');
+    paintTurn(0, false);
+    state.speaker = TURNS[0].speaker;
+    paintPresence();
+    freezeStill();
+  }
+
+  function startOngoing() {
+    resetOngoing();
+    state.running = true;
+    startDuration();
+    if (STILL || state.reduced) return;
+    state.lastText = '';
+    startTurn(0, true);
+    resumeMotion();
+  }
+
+  /* A scripted call: swap the agent, the turns and the closing decision. */
+  function applyScenario(id) {
+    var list = window.AGENTCALL_SCENARIOS || [];
+    var found = window.AGENTCALL_SCENARIO ? window.AGENTCALL_SCENARIO(id) : null;
+    if (!found) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === id) { found = list[i]; break; }
+      }
+    }
+    if (!found) return;
+
+    SCENARIO = found;
+    AGENT = found.agent;
+    DECISION = found.decision;
+    TURNS = found.turns.map(function (pair) {
+      return { speaker: pair[0], text: pair[1] };
+    });
+
+    var nameEl = document.querySelector('.name');
+    if (nameEl) nameEl.textContent = AGENT;
+    var screenEl = document.querySelector('.screen');
+    if (screenEl) screenEl.setAttribute('aria-label', 'Ongoing call with ' + AGENT);
+    var endedDecisionEl = document.querySelector('.ended-decision');
+    if (endedDecisionEl) endedDecisionEl.textContent = DECISION;
+
+    resetOngoing();
+    state.running = true;
+    if (!STILL && !state.reduced) {
+      state.lastText = '';
+      startTurn(0, true);
+      resumeMotion();
+    }
+  }
+
+  function pauseOngoing() {
+    if (state.ended) return;
+    stopDuration();
+    pauseTimers();
+    freezeFrame();
+  }
+
+  function resumeOngoing() {
+    if (state.ended || state.reduced || !state.running) return;
+    startDuration();
+    resumeTimers();
+    resumeMotion();
+  }
+
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.source !== 'agentcall-site' || typeof data.cmd !== 'string') return;
+    if (data.cmd === 'start') startOngoing();
+    else if (data.cmd === 'end') endCall();
+    else if (data.cmd === 'reset') resetOngoing();
+    else if (data.cmd === 'pause') pauseOngoing();
+    else if (data.cmd === 'resume') resumeOngoing();
+    else if (data.cmd === 'scenario') applyScenario(data.id);
+  });
+
+  window.agentcallOngoing = {
+    holdTurn: function (index) {
+      if (index < 0 || index >= TURNS.length) return;
+      clearTimers();
+      state.ended = false;
+      endedEl.hidden = true;
+      app.classList.remove('is-ended');
+      controls.classList.remove('is-ended');
+      state.lastText = index > 0 ? TURNS[index - 1].text : TURNS[TURNS.length - 1].text;
+      paintTurn(index, false);
+      state.speaker = TURNS[index].speaker;
+      paintPresence();
+      if (state.reduced) freezeStill();
+      else resumeMotion();
+    },
+    resume: function () {
+      if (state.reduced) return;
+      startTurn(state.turn, true);
+      resumeMotion();
+    },
+    setMuted: setMuted,
+    setRoute: setRoute,
+    openConversation: function (compose) {
+      openThread({ compose: !!compose, opener: live });
+    },
+    closeConversation: function () {
+      closeThread(true);
+    },
+    openComposer: openComposer,
+    closeComposer: function () {
+      closeComposer(true);
+    },
+    getComposer: function () {
+      return {
+        open: composerOpen,
+        value: stageInput.value,
+        height: Math.round(stageField.getBoundingClientRect().height),
+        inputHeight: Math.round(stageInput.getBoundingClientRect().height),
+        scrollTop: stageInput.scrollTop,
+        scrollHeight: stageInput.scrollHeight,
+        clientHeight: stageInput.clientHeight,
+        scrollable: stageInput.scrollHeight > stageInput.clientHeight,
+        vanishing: vanishRunning
+      };
+    },
+    sendMessage: sendMessage,
+    repeatLast: repeatLast,
+    getThread: function () {
+      return thread.slice();
+    },
+    getState: function () {
+      return {
+        turn: state.turn,
+        speaker: state.speaker,
+        muted: state.muted,
+        ended: state.ended,
+        seconds: state.seconds,
+        route: state.route
+      };
+    }
+  };
+
+  setRoute(state.route);
+
+  var pinned = params.get('scenario');
+  if (pinned) applyScenario(pinned);
+
+  if (STILL) {
+    document.documentElement.classList.add('is-still');
+    if (STATE === 'ended') {
+      endCall(true);
+    } else {
+      paintTurn(0, false);
+      state.speaker = 'ai';
+      paintPresence();
+      freezeStill();
+    }
+  } else if (EMBED || state.reduced) {
+    // Embedded screens wait for the parent page's `start` command.
+    paintTurn(0, false);
+    state.speaker = 'ai';
+    paintPresence();
+    freezeStill();
+  } else {
+    startTurn(0, true);
+    raf = window.requestAnimationFrame(frame);
+  }
+
+
+
+})();
+</script>
+
+
+
+
+<!-- impeccable-live-start -->
+<!-- impeccable-live-end -->
+</body>
+</html>

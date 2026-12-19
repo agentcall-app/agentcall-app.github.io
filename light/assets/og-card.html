@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
+  body {
+    position: relative;
+    background: #F6F5F2;
+    color: #0E0E0E;
+    font-family: "Geist", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .glow {
+    position: absolute;
+    right: -140px;
+    top: -180px;
+    width: 760px;
+    height: 760px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(107, 91, 214, 0.16), rgba(107, 91, 214, 0) 66%);
+  }
+  .rule {
+    position: absolute;
+    left: 72px;
+    right: 72px;
+    bottom: 64px;
+    height: 1px;
+    background: #DAD8D3;
+  }
+  .copy {
+    position: absolute;
+    left: 72px;
+    top: 58px;
+    width: 720px;
+  }
+  .brand { height: 30px; width: auto; }
+  .eyebrow {
+    margin: 66px 0 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    color: #5F5F63;
+  }
+  h1 {
+    margin: 18px 0 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 100px;
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+  }
+  h1 em { font-style: italic; color: #6B5BD6; }
+  .sub {
+    margin: 26px 0 0;
+    max-width: 46ch;
+    font-size: 20px;
+    line-height: 1.5;
+    color: #5F5F63;
+  }
+  .foot {
+    position: absolute;
+    left: 72px;
+    bottom: 30px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 13px;
+    color: #5F5F63;
+  }
+  .foot b { color: #0E0E0E; font-weight: 500; }
+  .phone {
+    position: absolute;
+    right: 86px;
+    top: 36px;
+    width: 292px;
+    height: 606px;
+    padding: 9px;
+    border-radius: 40px;
+    background: #101014;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+      0 40px 80px -30px rgba(14, 14, 14, 0.45);
+    transform: rotate(-4deg);
+    overflow: hidden;
+  }
+  .phone iframe {
+    display: block;
+    width: 360px;
+    height: 780px;
+    border: 0;
+    border-radius: 32px;
+    transform: scale(0.758);
+    transform-origin: top left;
+    background: #0B0B0F;
+  }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="copy">
+    <img class="brand" src="wordmark.svg" alt="AgentCall">
+    <p class="eyebrow">OPEN SOURCE · ANDROID 8.0+</p>
+    <h1>When the work<br>needs you,<br><em>it calls.</em></h1>
+    <p class="sub">Your AI reaches a decision only you can make. It rings your phone. You answer, and the work continues.</p>
+  </div>
+  <div class="foot"><b>AgentCall</b><span>github.com/patil-shubham-dev/AgentCall</span><span>MIT</span></div>
+  <div class="rule"></div>
+  <div class="phone">
+    <iframe src="../ui/incoming.html?embed=1&amp;still=1&amp;state=ring&amp;scenario=delivery" width="360" height="780" title="" scrolling="no" tabindex="-1"></iframe>
+  </div>
+</body>
+</html>
