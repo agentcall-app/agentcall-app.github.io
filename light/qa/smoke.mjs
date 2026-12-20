@@ -212,9 +212,9 @@ for (const [width, height] of viewports) {
 /* Mobile sticky CTA replaces the nav CTA after the hero. */
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.addInitScript(() => sessionStorage.setItem("agentcall-intro", "seen"));
   await page.goto(origin + "/", { waitUntil: "load" });
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
+  await page.waitForTimeout(300);
   const atHero = await page.evaluate(() => document.querySelector("[data-mobile-cta]").hidden);
   await page.evaluate(() => {
     const hero = document.querySelector(".hero");
@@ -287,10 +287,14 @@ for (const [width, height] of viewports) {
     !after.introOpen && after.introDisplay === "none" && !after.mainInert && !after.navInert && !after.footerInert,
     JSON.stringify(after)
   );
-  const stored = await page.evaluate(() => sessionStorage.getItem("agentcall-intro"));
+  const stored = await page.evaluate(() => sessionStorage.length);
+  check("splash: stores nothing in the tab", stored === 0, `items ${stored}`);
   await page.reload({ waitUntil: "domcontentloaded" });
-  const repeat = await page.evaluate(() => document.documentElement.classList.contains("intro-open"));
-  check("splash: repeat visit in the same tab skips", stored === "seen" && !repeat, JSON.stringify({ stored, repeat }));
+  const repeat = await page.evaluate(() => ({
+    open: document.documentElement.classList.contains("intro-open"),
+    display: getComputedStyle(document.querySelector(".intro")).display
+  }));
+  check("splash: reload replays the intro", repeat.open && repeat.display !== "none", JSON.stringify(repeat));
   await page.close();
 }
 
@@ -329,9 +333,9 @@ for (const [width, height] of viewports) {
 /* A wheel gesture is one stop; a burst or momentum tail cannot chain stops. */
 {
   const page = await browser.newPage({ viewport: { width: 1024, height: 1000 } });
-  await page.addInitScript(() => sessionStorage.setItem("agentcall-intro", "seen"));
   await page.goto(origin + "/", { waitUntil: "load" });
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
+  await page.waitForTimeout(500);
 
   await page.mouse.wheel(0, 100);
   await page.waitForTimeout(1100);
@@ -365,9 +369,9 @@ for (const [width, height] of viewports) {
     permissions: ["clipboard-read", "clipboard-write"]
   });
   const page = await context.newPage();
-  await page.addInitScript(() => sessionStorage.setItem("agentcall-intro", "seen"));
   await page.goto(origin + "/#faq-start", { waitUntil: "load" });
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
+  await page.waitForTimeout(500);
   const deep = await page.evaluate(() => {
     const item = document.getElementById("faq-start");
     const copy = item.querySelector("[data-copy]");
@@ -400,9 +404,9 @@ for (const [width, height] of viewports) {
 /* One answer at a time, and the open answer is pulled fully into view. */
 {
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
-  await page.addInitScript(() => sessionStorage.setItem("agentcall-intro", "seen"));
   await page.goto(origin + "/#faq", { waitUntil: "load" });
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
+  await page.waitForTimeout(400);
 
   await page.evaluate(() => { document.getElementById("faq-start").open = true; });
   await page.waitForTimeout(700);
@@ -433,9 +437,9 @@ for (const [width, height] of viewports) {
 /* A too-tall answer (short window or large zoom) scrolls naturally. */
 {
   const page = await browser.newPage({ viewport: { width: 1024, height: 500 } });
-  await page.addInitScript(() => sessionStorage.setItem("agentcall-intro", "seen"));
   await page.goto(origin + "/#faq", { waitUntil: "load" });
-  await page.waitForTimeout(1000);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
+  await page.waitForTimeout(400);
   await page.evaluate(() => document.querySelector("#faq-start summary").click());
   await page.waitForTimeout(900);
   const before = await page.evaluate(() => ({
@@ -508,7 +512,20 @@ for (const [pathname, label, width, height] of [
 ]) {
   const page = await browser.newPage({ viewport: { width, height } });
   const response = await page.goto(origin + pathname, { waitUntil: "load" });
-  await page.waitForTimeout(pathname === "/" || pathname.startsWith("/#") ? 2300 : 600);
+  if (pathname === "/" || pathname.startsWith("/#")) {
+    /* The splash ends after 2 s and the hero entrance fades in afterwards. */
+    await page.waitForFunction(() => !document.documentElement.classList.contains("intro-open"), null, { timeout: 5000 });
+    await page.waitForFunction(() => {
+      const els = document.querySelectorAll(".hero__sub, .hero__actions, .device-fit--hero");
+      return els.length > 0 && Array.from(els).every((el) => {
+        const cs = getComputedStyle(el);
+        return cs.visibility === "visible" && cs.opacity === "1";
+      });
+    }, null, { timeout: 5000 });
+    await page.waitForTimeout(150);
+  } else {
+    await page.waitForTimeout(600);
+  }
   const layout = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth

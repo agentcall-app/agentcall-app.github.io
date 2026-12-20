@@ -137,8 +137,13 @@
     pageFooter
   ].filter(Boolean);
 
+  function introIsOpen() {
+    return introRoot.classList.contains("intro-open");
+  }
+  var introOpenState = introIsOpen();
+
   function syncIntroInert() {
-    var introOpen = introRoot.classList.contains("intro-open");
+    var introOpen = introIsOpen();
     introTargets.forEach(function (el) {
       if (introOpen) {
         el.setAttribute("inert", "");
@@ -149,13 +154,28 @@
     });
   }
 
+  function syncIntroLifecycle() {
+    var open = introIsOpen();
+    if (open === introOpenState) return;
+    introOpenState = open;
+    applyIntroLifecycle(open);
+  }
+
   syncIntroInert();
   if ("MutationObserver" in window) {
-    new MutationObserver(syncIntroInert).observe(introRoot, {
+    new MutationObserver(function () {
+      syncIntroInert();
+      syncIntroLifecycle();
+    }).observe(introRoot, {
       attributes: true,
       attributeFilter: ["class"]
     });
   }
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) return;
+    syncIntroInert();
+    syncIntroLifecycle();
+  });
 
   function setNav(open, restoreFocus) {
     if (!navMenu || !navSheet) return;
@@ -307,6 +327,9 @@
   var heroIncoming = heroDevice && heroDevice.querySelector(".device__ui--incoming");
   var heroOngoingHost = heroDevice && heroDevice.querySelector(".device__ui--ongoing");
   var heroVisible = true;
+  var heroEntranceReset = null;
+  var heroEntrancePlay = null;
+  var pageLoaded = doc.readyState === "complete";
   var cueLoop = null;
   var howPause = null;
   var howResume = null;
@@ -561,9 +584,38 @@
     else heroResume();
   }
   function stopHero() { heroPause(); }
-  function startHeroOnce() {
-    if (heroPhone.started) return;
-    startHeroCycle();
+
+  function resetHeroForIntro() {
+    if (!heroPhone) return;
+    flowClearTimer(heroPhone);
+    heroPhone.started = false;
+    heroPhone.state = "idle";
+    if (heroPhone.engine) heroPhone.engine.idle();
+    if (heroDevice) heroDevice.classList.remove("is-dragging");
+    setStage(heroDevice, "incoming");
+    send(heroIncoming, "pause");
+    send(heroIncoming, "reset");
+  }
+
+  function maybeStartHero() {
+    if (!heroDevice || reduce.matches || !pageLoaded || introIsOpen()) return;
+    if (!heroPhone.started) startHeroCycle();
+  }
+
+  /* Hero motion starts only once the doors are gone, and restarts after a
+     bfcache restore replays the splash. */
+  function applyIntroLifecycle(open) {
+    syncFaqPaging();
+    if (open) {
+      resetHeroForIntro();
+      if (heroEntranceReset) heroEntranceReset();
+      if (cueLoop) cueLoop.pause();
+      return;
+    }
+    if (reduce.matches) return;
+    if (heroEntrancePlay) heroEntrancePlay();
+    if (cueLoop && heroVisible && !doc.hidden) cueLoop.play();
+    maybeStartHero();
   }
 
   if (heroDevice) {
@@ -579,7 +631,7 @@
             else if (heroPhone.started) heroResume();
           }
           if (cueLoop) {
-            if (nowVisible && motionAllowed()) cueLoop.play();
+            if (nowVisible && motionAllowed() && !introIsOpen()) cueLoop.play();
             else cueLoop.pause();
           }
         });
@@ -593,7 +645,7 @@
       } else {
         if (heroPhone.started) heroResume();
         if (howResume) howResume();
-        if (cueLoop && heroPhone.visible && motionAllowed()) cueLoop.play();
+        if (cueLoop && heroPhone.visible && motionAllowed() && !introIsOpen()) cueLoop.play();
       }
     });
   }
@@ -898,12 +950,21 @@
       gsap.set([eyebrow, sub, actions], { autoAlpha: 0, y: 18 });
       gsap.set(fit, { autoAlpha: 0, y: 40 });
 
-      var intro = gsap.timeline({ delay: 0.1 });
+      var intro = gsap.timeline({ delay: 0.1, paused: true });
       intro
         .to(hlines, { yPercent: 0, duration: 0.9, ease: "expo.out", stagger: 0.08 }, 0)
         .to(eyebrow, { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.05)
         .to([sub, actions], { autoAlpha: 1, y: 0, duration: 0.8, ease: "power2.out", stagger: 0.12 }, 0.55)
         .to(fit, { autoAlpha: 1, y: 0, duration: 1, ease: "expo.out" }, 0.85);
+
+      heroEntranceReset = function () {
+        gsap.set(hlines, { yPercent: 110 });
+        gsap.set([eyebrow, sub, actions], { autoAlpha: 0, y: 18 });
+        gsap.set(fit, { autoAlpha: 0, y: 40 });
+        intro.pause(0);
+      };
+      heroEntrancePlay = function () { intro.play(0); };
+      if (!introIsOpen()) intro.play(0);
 
       /* Faint rings behind the device drift slowly with the scroll. */
       gsap.to(".hero__rings", {
@@ -921,11 +982,13 @@
           .to(cueLine, { opacity: 0, duration: 0.4, ease: "power1.out" }, "+=0.25")
           .set(cueLine, { scaleY: 0, opacity: 1 });
         cueLoop.pause();
-        if (heroVisible) cueLoop.play();
+        if (heroVisible && !introIsOpen()) cueLoop.play();
       }
 
       return function () {
         if (cueLoop) { cueLoop.kill(); cueLoop = null; }
+        heroEntranceReset = null;
+        heroEntrancePlay = null;
       };
     });
 
@@ -964,7 +1027,10 @@
   }
 
   paging = window.AgentPaging ? window.AgentPaging.init({ getStops: getStops }) : null;
-  if (paging) paging.refresh();
+  if (paging) {
+    paging.refresh();
+    syncFaqPaging();
+  }
 
   /* Anchors ------------------------------------------------------------
      Without `scroll-behavior: smooth`, anchor jumps need their own tween. */
@@ -1041,6 +1107,10 @@
      normal wheel/touch scrolling, so the section pager stands down. */
   function syncFaqPaging() {
     if (!paging || !paging.suspend) return;
+    if (introIsOpen()) {
+      paging.suspend();
+      return;
+    }
     var open = faqList && faqList.querySelector(".faq__item[open]");
     var tooTall = false;
     if (open) {
@@ -1187,13 +1257,14 @@
   }
 
   window.addEventListener("load", function () {
+    pageLoaded = true;
     fitDevices();
     if (reduce.matches) {
       send(heroIncoming, "reset");
       send(heroIncoming, "pause");
       setStage(heroDevice, "incoming");
     } else {
-      window.setTimeout(startHeroOnce, 600);
+      maybeStartHero();
     }
     if (hasST) ScrollTrigger.refresh();
     refreshPaging();
@@ -1257,7 +1328,7 @@
         if (howPause) howPause();
       } else {
         heroPhone.started = false;
-        startHeroCycle();
+        if (!introIsOpen() && pageLoaded) startHeroCycle();
         if (howResume) howResume();
       }
     });

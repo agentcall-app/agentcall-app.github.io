@@ -108,7 +108,11 @@ a { color: inherit; }
     intro-spin 1.35s cubic-bezier(0.78, 0, 0.22, 1) both,
     intro-mark 1.35s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-html.intro-open { scrollbar-color: #2A2A2A #0D0E0E; }
+html.intro-open {
+  overflow: hidden;
+  padding-right: var(--intro-scrollbar, 0px);
+  scrollbar-color: #2A2A2A #0D0E0E;
+}
 html.intro-open .intro { display: grid; }
 html.intro-open .intro__door--l {
   animation: intro-door-left 0.6s cubic-bezier(0.7, 0, 0.2, 1) 1.35s both;

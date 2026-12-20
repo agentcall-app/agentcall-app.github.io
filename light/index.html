@@ -8,35 +8,82 @@
 (function () {
   var root = document.documentElement;
   root.classList.remove("no-js");
+  /* Clear the retired "already seen" flag from earlier versions; this intro
+     always plays on a full load and nothing is stored about the visit. */
+  try { window.sessionStorage.removeItem("agentcall-intro"); } catch (err) {}
+  /* Keep the centered layout from shifting when the intro locks scrolling. */
+  try {
+    var probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:100px;height:100px;overflow-y:scroll;visibility:hidden;pointer-events:none";
+    (document.body || document.documentElement).appendChild(probe);
+    var scrollbar = probe.offsetWidth - probe.clientWidth;
+    probe.parentNode.removeChild(probe);
+    if (scrollbar > 0) root.style.setProperty("--intro-scrollbar", scrollbar + "px");
+  } catch (err) {}
   var motion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (!motion || motion.matches) return;
-  /* Repeat visits in the same tab, and Save-Data visitors, go straight to
-     the page. The flag is local to the tab and never leaves the browser. */
   var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   var saveData = !!(conn && conn.saveData);
-  var seen = false;
-  try { seen = window.sessionStorage.getItem("agentcall-intro") === "seen"; } catch (err) {}
-  if (seen || saveData) return;
   var theme = document.querySelector('meta[name="theme-color"]');
-  var timer;
+  var timer = 0;
+  var INTRO_MS = 2000;
+  var inertTargets = [".skip-link", ".nav", "#main", ".footer"];
+
+  function setPageInert(inert) {
+    inertTargets.forEach(function (selector) {
+      var el = document.querySelector(selector);
+      if (!el) return;
+      if (inert) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
+    });
+  }
+
   function endIntro() {
+    window.clearTimeout(timer);
+    timer = 0;
     root.classList.remove("intro-open");
     if (theme) theme.setAttribute("content", "#F6F5F2");
-    try { window.sessionStorage.setItem("agentcall-intro", "seen"); } catch (err) {}
-    window.clearTimeout(timer);
+    setPageInert(false);
     window.removeEventListener("pointerdown", endIntro);
     window.removeEventListener("keydown", endIntro);
     window.removeEventListener("wheel", endIntro);
     window.removeEventListener("touchstart", endIntro);
   }
-  root.classList.add("intro-open");
-  if (theme) theme.setAttribute("content", "#0D0E0E");
-  /* The doors finish at 1.95s; release the overlay just after it. */
-  timer = window.setTimeout(endIntro, 2000);
-  window.addEventListener("pointerdown", endIntro, { passive: true });
-  window.addEventListener("keydown", endIntro);
-  window.addEventListener("wheel", endIntro, { passive: true });
-  window.addEventListener("touchstart", endIntro, { passive: true });
+
+  function startIntro() {
+    try {
+      if (!motion || motion.matches || saveData) {
+        endIntro();
+        return;
+      }
+      window.clearTimeout(timer);
+      timer = 0;
+      if (root.classList.contains("intro-open")) {
+        /* A bfcache restore can catch the splash mid-flight; restart the doors. */
+        root.classList.remove("intro-open");
+        void root.offsetWidth;
+      }
+      /* The doors finish at 1.95s; release the overlay just after it. */
+      timer = window.setTimeout(endIntro, INTRO_MS);
+      root.classList.add("intro-open");
+      if (theme) theme.setAttribute("content", "#0D0E0E");
+      setPageInert(true);
+      window.addEventListener("pointerdown", endIntro, { passive: true });
+      window.addEventListener("keydown", endIntro);
+      window.addEventListener("wheel", endIntro, { passive: true });
+      window.addEventListener("touchstart", endIntro, { passive: true });
+    } catch (err) {
+      endIntro();
+    }
+  }
+
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) startIntro();
+  });
+  /* The targets are parsed after this head script; mark them once they exist. */
+  document.addEventListener("DOMContentLoaded", function () {
+    if (root.classList.contains("intro-open")) setPageInert(true);
+  });
+  startIntro();
 })();
 </script>
 <title>AgentCall — When the work needs you, it calls.</title>
